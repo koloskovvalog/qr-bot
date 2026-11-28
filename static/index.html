@@ -686,6 +686,32 @@ main{max-width:1120px!important}
 .product-art-fallback{position:absolute;z-index:1;left:0;right:0;bottom:10px;text-align:center;color:#e8d39b;font-size:9px;font-weight:950;letter-spacing:2px;text-shadow:0 2px 8px #000}
 .art-sheen{position:absolute;inset:0;z-index:3;pointer-events:none;background:linear-gradient(115deg,transparent 25%,#ffffff0a 48%,transparent 68%)}
 @media(max-width:520px){.product-art{height:105px!important}.product-brand-logo{width:55px;height:55px}}
+
+/* NEXORA demo assortment showcase */
+.demo-section{margin:28px 0 25px;padding:18px;border:1px solid #3b4142;border-radius:20px;background:linear-gradient(145deg,#141b20ed,#10151bdf);box-shadow:0 18px 48px #0003}
+.demo-section .showcase-head{margin:0 0 15px}
+.demo-pill{font-size:9px;letter-spacing:1.5px;font-weight:950;color:#f0d48a;border:1px solid #75603b;border-radius:30px;padding:7px 10px;background:#3a2f1d66}
+.demo-product-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:11px}
+.demo-product{min-width:0;overflow:hidden;border:1px solid #354149;border-radius:14px;background:linear-gradient(160deg,#1d272d,#12191f);box-shadow:0 8px 18px #0002}
+.demo-visual{height:105px;position:relative;display:flex;align-items:center;justify-content:center;overflow:hidden;background:radial-gradient(circle at 50% 35%,#53606a,#1a242b 68%,#11171d)}
+.demo-visual:after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,transparent 35%,#080d12a8)}
+.demo-visual img{width:48px;height:48px;object-fit:contain;z-index:1;filter:drop-shadow(0 5px 12px #0008)}
+.demo-visual>span:not(.demo-cloud-icon){position:absolute;bottom:9px;left:9px;z-index:2;font-size:7px;letter-spacing:1.3px;font-weight:900;color:#e5d7b6}
+.demo-visual.ai{background:radial-gradient(circle,#48544c,#19241f 70%)}
+.demo-visual.music{background:radial-gradient(circle,#235d43,#111c19 72%)}
+.demo-visual.video{background:radial-gradient(circle,#6a2929,#211416 72%)}
+.demo-visual.chat{background:radial-gradient(circle,#244f70,#121d2b 72%)}
+.demo-visual.games{background:radial-gradient(circle,#47576a,#151d28 72%)}
+.demo-visual.tools{background:radial-gradient(circle,#35356b,#18182c 72%)}
+.demo-visual.cloud{background:radial-gradient(circle,#3c5a67,#17232b 72%)}
+.demo-visual.gift{background:radial-gradient(circle,#6b5431,#241e16 72%)}
+.demo-cloud-icon{font-size:43px;color:#e7c77d;text-shadow:0 7px 20px #0009}
+.demo-info{position:relative;padding:11px 11px 13px;min-height:91px}
+.demo-info b{display:block;color:#f2eee4;font-size:12px;line-height:1.25}
+.demo-info small{display:block;color:#9da8af;font-size:9px;line-height:1.4;margin-top:5px;padding-right:2px}
+.demo-info em{display:inline-block;margin-top:9px;font-size:8px;font-style:normal;font-weight:950;letter-spacing:1.3px;color:#e8cf91;border:1px solid #675638;background:#3a2d1b66;border-radius:20px;padding:5px 8px}
+.demo-note{font-size:10px;line-height:1.5;color:#87939a;margin:13px 2px 0}
+@media(max-width:760px){.demo-product-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.demo-visual{height:95px}.demo-section{padding:13px}}
 </style>
 </head>
 <body><main>
@@ -710,8 +736,29 @@ main{max-width:1120px!important}
 <button class="showcase-tile" data-showcase="Сервисы" style="--tile-image:url('https://images.unsplash.com/photo-1558494949-ef010cbdcc31?w=700&auto=format&fit=crop')"><span class="tile-icon">⌁</span><strong>VPN и сервисы</strong><small>Цифровые инструменты</small></button>
 <button class="showcase-tile" data-showcase="Аккаунты и мессенджеры" style="--tile-image:url('https://images.unsplash.com/photo-1611746872915-64382b5c76da?w=700&auto=format&fit=crop')"><span class="tile-icon">✈</span><strong>Мессенджеры</strong><small>Telegram · Discord</small></button>
 <button class="showcase-tile" data-showcase="Другое" style="--tile-image:url('https://images.unsplash.com/photo-1516321318423-f06f85e504b3?w=700&auto=format&fit=crop')"><span class="tile-icon">✧</span><strong>Цифровые товары</strong><small>Полезные решения каждый день</small></button>
+<button class="showcase-tile" data-showcase="Другое" style="--tile-image:url('https://images.unsplash.com/photo-1556742049-0cfed4f6a45d?w=700&auto=format&fit=crop')"><span class="tile-icon">▣</span><strong>Подарочные карты</strong><small>Коды · Баланс · Подарки</small></button>
+<button class="showcase-tile" data-showcase="Сервисы" style="--tile-image:url('https://images.unsplash.com/photo-1518770660439-4636190af475?w=700&auto=format&fit=crop')"><span class="tile-icon">⌘</span><strong>Софт и утилиты</strong><small>Программы · Инструменты</small></button>
+<button class="showcase-tile" data-showcase="Сервисы" style="--tile-image:url('https://images.unsplash.com/photo-1544197150-b99a580bb7a8?w=700&auto=format&fit=crop')"><span class="tile-icon">☁</span><strong>Облачные сервисы</strong><small>Хранение · Работа · Файлы</small></button>
+<button class="showcase-tile" data-showcase="Другое" style="--tile-image:url('https://images.unsplash.com/photo-1558655146-d09347e92766?w=700&auto=format&fit=crop')"><span class="tile-icon">✎</span><strong>Дизайн и творчество</strong><small>Графика · Креатив · Ресурсы</small></button>
+<button class="showcase-tile" data-showcase="Подписки" style="--tile-image:url('https://images.unsplash.com/photo-1511707171634-5f897ff02aa9?w=700&auto=format&fit=crop')"><span class="tile-icon">▧</span><strong>Мобильные сервисы</strong><small>Приложения · Premium</small></button>
+<button class="showcase-tile" data-showcase="Игры" style="--tile-image:url('https://images.unsplash.com/photo-1493711662062-fa541adb3fc8?w=700&auto=format&fit=crop')"><span class="tile-icon">♜</span><strong>Игровые подписки</strong><small>Игровые бонусы · Доступ</small></button>
+<button class="showcase-tile" data-showcase="Развлечения" style="--tile-image:url('https://images.unsplash.com/photo-1516280440614-37939bbacd81?w=700&auto=format&fit=crop')"><span class="tile-icon">♫</span><strong>Музыка и аудио</strong><small>Стриминг · Аудиоконтент</small></button>
 </div>
-<p class="showcase-disclaimer">Категории показывают направления ассортимента. Доступность, цена и условия каждого товара отображаются только в основном каталоге.</p>
+<p class="showcase-disclaimer">Демонстрационные категории: реальные товары, цены и условия появятся после подключения поставщиков.</p>
+<div class="demo-section">
+ <div class="showcase-head"><div><h2>Скоро в NEXORA</h2><p>Примеры направлений будущего ассортимента</p></div><span class="demo-pill">DEMO</span></div>
+ <div class="demo-product-grid">
+  <article class="demo-product"><div class="demo-visual ai"><img src="https://cdn.simpleicons.org/openai/FFFFFF" alt="" loading="lazy"><span>AI & PRODUCTIVITY</span></div><div class="demo-info"><b>AI-подписки</b><small>Нейросети и инструменты для работы</small><em>СКОРО</em></div></article>
+  <article class="demo-product"><div class="demo-visual music"><img src="https://cdn.simpleicons.org/spotify/1ED760" alt="" loading="lazy"><span>MUSIC STREAMING</span></div><div class="demo-info"><b>Музыкальные сервисы</b><small>Премиум-доступ и музыка без границ</small><em>СКОРО</em></div></article>
+  <article class="demo-product"><div class="demo-visual video"><img src="https://cdn.simpleicons.org/youtube/FF0033" alt="" loading="lazy"><span>VIDEO & ENTERTAINMENT</span></div><div class="demo-info"><b>Видео-подписки</b><small>Кино, видео и развлечения</small><em>СКОРО</em></div></article>
+  <article class="demo-product"><div class="demo-visual chat"><img src="https://cdn.simpleicons.org/telegram/26A5E4" alt="" loading="lazy"><span>MESSENGERS</span></div><div class="demo-info"><b>Мессенджеры</b><small>Дополнительные функции и возможности</small><em>СКОРО</em></div></article>
+  <article class="demo-product"><div class="demo-visual games"><img src="https://cdn.simpleicons.org/steam/FFFFFF" alt="" loading="lazy"><span>GAMING</span></div><div class="demo-info"><b>Игровой контент</b><small>Пополнение, ключи и цифровые товары</small><em>СКОРО</em></div></article>
+  <article class="demo-product"><div class="demo-visual tools"><img src="https://cdn.simpleicons.org/discord/5865F2" alt="" loading="lazy"><span>COMMUNITY</span></div><div class="demo-info"><b>Коммуникации</b><small>Сервисы для общения и сообществ</small><em>СКОРО</em></div></article>
+  <article class="demo-product"><div class="demo-visual cloud"><span class="demo-cloud-icon">☁</span><span>CLOUD & STORAGE</span></div><div class="demo-info"><b>Облачные решения</b><small>Хранилища и цифровые инструменты</small><em>СКОРО</em></div></article>
+  <article class="demo-product"><div class="demo-visual gift"><span class="demo-cloud-icon">✦</span><span>GIFT CARDS</span></div><div class="demo-info"><b>Подарочные карты</b><small>Цифровые коды и сертификаты</small><em>СКОРО</em></div></article>
+ </div>
+ <p class="demo-note">Это витрина-пример, а не доступные к покупке позиции. Мы добавим карточки с точными ценами и условиями, когда будут подключены поставщики.</p>
+</div>
 <div class="store-trust-strip"><span>01 <b>Выбери товар</b></span><i></i><span>02 <b>Оформи заказ</b></span><i></i><span>03 <b>Следи за статусом</b></span></div>
 <div class="section"><div><h2>Каталог товаров</h2><p class="catalog-subtitle">Цифровые товары и услуги NEXORA</p></div><span class="count" id="count"></span></div>
 <input class="search" id="search" type="search" placeholder="⌕  Поиск по каталогу…">
