@@ -634,6 +634,9 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
 .store-footer-links a{font-size:10px;color:#e6d3a0;text-decoration:none}
 .store-footer small{color:#697282;font-size:9px;letter-spacing:1px}
 @media(max-width:620px){.ux-home{grid-template-columns:1fr!important}.ux-welcome{min-height:0!important;padding:19px!important}.ux-shortcuts{grid-template-columns:repeat(3,minmax(0,1fr))!important}.ux-shortcut{flex-direction:column;text-align:center;justify-content:center;gap:5px;padding:10px 5px!important;font-size:10px!important}.ux-shortcut span{width:auto}.store-benefits{gap:5px}.store-benefits span{font-size:8px;padding:6px 7px}.store-trust-strip{gap:7px;padding:11px;font-size:8px}.store-trust-strip i{width:9px}.store-trust-strip b{font-size:9px}.product{min-height:220px!important}.product .art{height:76px}}
+
+/* NEXORA visual category showcase */
+.showcase-head{display:flex;justify-content:space-between;align-items:end;gap:10px;margin:18px 2px 11px}.showcase-head h2{font-size:17px;margin:0}.showcase-head p{font-size:11px;color:var(--muted);margin:5px 0 0}.showcase-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-bottom:20px}.showcase-tile{position:relative;min-height:112px;overflow:hidden;border:1px solid #554629;border-radius:15px;background:#17140f;text-align:left;padding:0;color:var(--white);isolation:isolate}.showcase-tile:before{content:"";position:absolute;inset:0;z-index:-2;background-image:var(--tile-image);background-size:cover;background-position:center;opacity:.62;transition:transform .35s,opacity .35s}.showcase-tile:after{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,#090909e8,#09090970 75%),linear-gradient(0deg,#090909aa,transparent 70%)}.showcase-tile:active:before{transform:scale(1.06)}.showcase-tile strong{display:block;font-size:13px;margin:39px 12px 3px}.showcase-tile small{display:block;color:#e3d5b5;font-size:10px;margin:0 12px 11px}.showcase-tile .tile-icon{position:absolute;top:10px;left:12px;font-size:20px;color:var(--gold2);text-shadow:0 2px 12px #000}.showcase-label{font-size:9px;letter-spacing:1.2px;color:var(--gold2);font-weight:900;margin:0 2px 7px}.showcase-disclaimer{font-size:10px;color:var(--muted);line-height:1.4;margin:-10px 2px 17px}@media(max-width:360px){.showcase-grid{gap:7px}.showcase-tile{min-height:102px}.showcase-tile strong{font-size:12px}}
 </style>
 </head>
 <body><main>
@@ -648,6 +651,17 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
   <button class="ux-shortcut" data-go="profile"><span>♙</span>Профиль</button>
  </div>
 </div>
+<div class="showcase-head"><div><h2>Исследуй NEXORA</h2><p>Популярные направления цифрового мира</p></div><span class="count">ВИТРИНА</span></div>
+<div class="showcase-label">КАТЕГОРИИ МАГАЗИНА</div>
+<div class="showcase-grid" id="showcaseGrid">
+<button class="showcase-tile" data-showcase="Подписки" style="--tile-image:url('https://images.unsplash.com/photo-1611162616475-46b635cb6868?w=700&auto=format&fit=crop')"><span class="tile-icon">✦</span><strong>Подписки и AI</strong><small>Нейросети · Premium-сервисы</small></button>
+<button class="showcase-tile" data-showcase="Развлечения" style="--tile-image:url('https://images.unsplash.com/photo-1489599849927-2ee91 hade?auto=format&fit=crop&w=700')"><span class="tile-icon">▶</span><strong>Кино и музыка</strong><small>Стриминг · Развлечения</small></button>
+<button class="showcase-tile" data-showcase="Игры" style="--tile-image:url('https://images.unsplash.com/photo-1542751371-adc38448a05e?w=700&auto=format&fit=crop')"><span class="tile-icon">◇</span><strong>Игры и ключи</strong><small>Игровой контент · Пополнение</small></button>
+<button class="showcase-tile" data-showcase="Сервисы" style="--tile-image:url('https://images.unsplash.com/photo-1558494949-ef010cbdcc31?w=700&auto=format&fit=crop')"><span class="tile-icon">⌁</span><strong>VPN и сервисы</strong><small>Цифровые инструменты</small></button>
+<button class="showcase-tile" data-showcase="Аккаунты и мессенджеры" style="--tile-image:url('https://images.unsplash.com/photo-1611746872915-64382b5c76da?w=700&auto=format&fit=crop')"><span class="tile-icon">✈</span><strong>Мессенджеры</strong><small>Telegram · Discord</small></button>
+<button class="showcase-tile" data-showcase="Другое" style="--tile-image:url('https://images.unsplash.com/photo-1516321318423-f06f85e504b3?w=700&auto=format&fit=crop')"><span class="tile-icon">✧</span><strong>Цифровые товары</strong><small>Полезные решения каждый день</small></button>
+</div>
+<p class="showcase-disclaimer">Категории показывают направления ассортимента. Доступность, цена и условия каждого товара отображаются только в основном каталоге.</p>
 <div class="store-trust-strip"><span>01 <b>Выбери товар</b></span><i></i><span>02 <b>Оформи заказ</b></span><i></i><span>03 <b>Следи за статусом</b></span></div>
 <div class="section"><div><h2>Каталог товаров</h2><p class="catalog-subtitle">Цифровые товары и услуги NEXORA</p></div><span class="count" id="count"></span></div>
 <input class="search" id="search" type="search" placeholder="⌕  Поиск по каталогу…">
@@ -1321,6 +1335,7 @@ async function loadLiveDrops(force=false){
 }
 
 function switchTab(t){$("profileView").hidden=t!=="profile";$("catalogView").hidden=t!=="catalog";$("dropsView").hidden=t!=="drops";$("skinsView").hidden=t!=="skins";$("ordersView").hidden=t!=="orders";$("casesView").hidden=t!=="cases";$("inventoryView").hidden=t!=="inventory";$("upgradeView").hidden=t!=="upgrade";["catalog","skins","cases","drops","upgrade","orders","inventory","profile"].forEach(x=>{if($(x+"Tab"))$(x+"Tab").classList.toggle("active",t===x)});document.querySelectorAll("[data-nav]").forEach(b=>b.classList.toggle("active",b.dataset.nav===t));$("cartbar").hidden=t!=="catalog"||cart.size===0;if(t==="orders")showOrders();if(t==="drops")loadLiveDrops(true);if(t==="skins")loadSkinCatalog(true);if(t==="profile")loadProfile();if(t==="cases")loadCases();if(t==="inventory")showInventory();if(t==="upgrade")loadUpgradeView();window.scrollTo({top:0,behavior:"smooth"})}
+document.querySelectorAll("[data-showcase]").forEach(b=>b.onclick=()=>{category=b.dataset.showcase;query="";$("search").value="";renderFilters();renderProducts();$("products").scrollIntoView({behavior:"smooth",block:"start"});});
 $("catalogTab").onclick=()=>switchTab("catalog");$("skinsTab").onclick=()=>switchTab("skins");$("casesTab").onclick=()=>switchTab("cases");$("ordersTab").onclick=()=>switchTab("orders");$("inventoryTab").onclick=()=>switchTab("inventory");$("upgradeTab").onclick=()=>switchTab("upgrade");$("doUpgrade").onclick=doUpgrade;initSkinCatalog();$("search").oninput=e=>{query=e.target.value.toLowerCase().trim();renderProducts()};$("checkout").onclick=checkout;
 $("clearCart").onclick=()=>{cart.clear();updateCart();renderProducts();toast("Корзина очищена")};
 document.body.classList.add("digital-store");
