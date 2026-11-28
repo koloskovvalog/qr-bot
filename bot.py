@@ -4146,7 +4146,7 @@ async def cmd_start(message: types.Message):
     keyboard = InlineKeyboardMarkup(inline_keyboard=buttons)
 
     await message.answer(
-        "Добро пожаловать в QR BOT PRO!\n\n"
+        "Добро пожаловать в NEXORA!\n\n"
         "Здесь вы можете посмотреть каталог цифровых товаров и услуг, оформить заказ, отслеживать его статус\n"
         "Для начала нажмите кнопку ниже",
         reply_markup=keyboard,
