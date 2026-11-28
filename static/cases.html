@@ -932,7 +932,7 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
   <div class="custom-upgrade-grid"><label>Свой множитель (X)<input id="upgradeCustomMultiplier" type="number" min="1.01" max="500" step="0.01" value="2"></label><button type="button" id="applyCustomMultiplier">Подобрать по X</button>
   <label>Свой шанс (%)<input id="upgradeCustomChance" type="number" min="0.1" max="74.99" step="0.1" value="35"></label><button type="button" id="applyCustomChance">Подобрать по %</button></div>
  </details>
- <div class="muted" id="upgradePresetStatus">Предварительный расчёт по рыночным котировкам: стоимость исходного предмета / стоимость цели × 75%. Это не запуск апгрейда и не обещание результата.</div>
+ <div class="muted" id="upgradePresetStatus">Демо-расчёт по виртуальной оценке редкости: стоимость ставки / стоимость цели × 75%. Результат определяет сервер.</div>
 </div>
 <div class="upgrade-chance" id="upgradeChance">—%</div>
 <div class="muted" id="upgradeTargetInfo" style="text-align:center">Выбери цель улучшения</div>
@@ -940,15 +940,15 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
 <div class="upgrade-target-tools">
  <input class="search" id="upgradeSearch" type="search" placeholder="Найди скин: AK-47, AWP, нож…">
  <div class="skin-tools">
-  <input id="upgradeMinPrice" type="number" min="2" max="100000" step="1" placeholder="От 2 ₽">
-  <input id="upgradeMaxPrice" type="number" min="2" max="100000" step="1" placeholder="До 100 000 ₽">
+  <input id="upgradeMinPrice" type="number" min="1" max="100000" step="1" placeholder="Демо-оценка от, ₽">
+  <input id="upgradeMaxPrice" type="number" min="1" max="100000" step="1" placeholder="Демо-оценка до, ₽">
   <select id="upgradeWear"><option value="">Любой износ</option><option>Factory New</option><option>Minimal Wear</option><option>Field-Tested</option><option>Well-Worn</option><option>Battle-Scarred</option></select>
   <select id="upgradeRarity"><option value="">Любая редкость</option><option>Consumer Grade</option><option>Industrial Grade</option><option>Mil-Spec Grade</option><option>Restricted</option><option>Classified</option><option>Covert</option><option>Contraband</option></select>
   <label class="skin-check"><input id="upgradeStatTrak" type="checkbox"> StatTrak™</label>
   <label class="skin-check"><input id="upgradeSouvenir" type="checkbox"> Souvenir</label>
   <select id="upgradeSort"><option value="name">По названию</option><option value="rarity">По редкости</option><option value="price_asc">Сначала дешевле</option><option value="price_desc">Сначала дороже</option></select>
  </div>
- <div class="muted" id="upgradePriceNote">Цены берутся с Lis-Skins (резерв — Market.CSGO) и конвертируются в RUB. Для выбора доступны только скины с полученной ценой; остальные отображаются как «Цена уточняется».</div>
+ <div class="muted" id="upgradePriceNote">Демо-оценка по редкости. Рыночные котировки не влияют на шанс и результат.</div>
 </div>
 <div class="section"><h2>Выбери целевой скин</h2><span class="count" id="upgradeTargetCount"></span></div>
 <div id="upgradeTargets" class="grid"><div class="empty">Введи минимум 2 символа для поиска по всему каталогу CS2.</div></div>
@@ -1293,7 +1293,7 @@ async function loadUpgradeView(){
 function renderUpgradeSources(){
  const type=$("upgradeMode").value,list=upgradeInventory.filter(x=>x.item_type===type);
  const currentId=Number($("upgradeSource").value)||0;
- $("upgradeSource").innerHTML=list.length?list.map(x=>'<option value="'+x.id+'">'+esc(x.item_name)+' · '+(x.market_price_minor?money(x.market_price_minor,"₽"):"Цена уточняется")+'</option>').join(""):'<option value="">Нет предметов этого типа в инвентаре</option>';
+ $("upgradeSource").innerHTML=list.length?list.map(x=>'<option value="'+x.id+'">'+esc(x.item_name)+' · DEMO '+money(x.demo_value_minor||x.value_minor||0,"₽")+'</option>').join(""):'<option value="">Нет предметов этого типа в инвентаре</option>';
  if(list.some(x=>x.id===currentId))$("upgradeSource").value=String(currentId);
  const selected=list.find(x=>x.id===Number($("upgradeSource").value));
  const query=($("upgradeSourceSearch")?.value||"").toLowerCase().trim();
@@ -1360,15 +1360,14 @@ async function loadUpgradeTargets(reset=true,autoRefresh=false){
    const d=await api("/api/cs2/catalog?kind=cases&limit=160");
    upgradeTargets=reset?(d.items||[]):upgradeTargets.concat(d.items||[]);upgradeTargetTotal=upgradeTargets.length;upgradeTargetHasMore=false;
   }else{
-   const params=new URLSearchParams({q,page:String(autoRefresh?Math.max(0,upgradeTargetPage-1):upgradeTargetPage),limit:"40",sort:$("upgradeSort").value});
-   if($("upgradeMinPrice").value)params.set("min_price",$("upgradeMinPrice").value);
-   if($("upgradeMaxPrice").value)params.set("max_price",$("upgradeMaxPrice").value);
+   const selectedSort=$("upgradeSort").value;
+   const params=new URLSearchParams({q,page:String(autoRefresh?Math.max(0,upgradeTargetPage-1):upgradeTargetPage),limit:"40",sort:(selectedSort==="price_asc"||selectedSort==="price_desc")?"name":selectedSort});
    if($("upgradeWear").value)params.set("wear",$("upgradeWear").value);
    if($("upgradeRarity").value)params.set("rarity",$("upgradeRarity").value);
    if($("upgradeStatTrak").checked)params.set("stattrak","1");
    if($("upgradeSouvenir").checked)params.set("souvenir","1");
    const d=await api("/api/cs2/skins?"+params.toString());
-   upgradePricePendingCount=Number(d.price_pending_count||0);
+   upgradePricePendingCount=0;
    if(autoRefresh){
     const refreshed=new Map(upgradeTargets.map(x=>[String(x.id),x]));
     (d.items||[]).forEach(x=>refreshed.set(String(x.id),{...(refreshed.get(String(x.id))||{}),...x}));
@@ -1379,7 +1378,7 @@ async function loadUpgradeTargets(reset=true,autoRefresh=false){
    upgradeTargetTotal=Number(d.total||0);
    upgradeTargetHasMore=Boolean(d.has_more);
    if(!autoRefresh)upgradeTargetPage=Number(d.page||0)+1;
-   $("upgradePriceNote").textContent="Полный каталог CS2, загрузка по 40 скинов. Цены берутся из кэша до 7 дней, обновление выполняется в фоне; знак ≈ означает сохранённую цену, которая может быть не самой свежей. Скины без котировки не допускаются к апгрейду.";
+   $("upgradePriceNote").textContent="Демо-оценка рассчитывается по редкости скина. Рыночные котировки не влияют на шанс и результат апгрейда.";
   }
   upgradeTargetsLoadedAt=Date.now();
   renderUpgradeTargets();
@@ -1389,27 +1388,23 @@ async function loadUpgradeTargets(reset=true,autoRefresh=false){
   $("upgradeLoadMore").hidden=type!=="skin"||!upgradeTargetHasMore;
   $("upgradeLoadMore").textContent="Показать ещё 40 скинов";
   $("upgradeLoadMore").disabled=upgradeTargetBusy;
-  if(type==="skin"&&upgradePricePendingCount>0&&!selectedUpgradeTarget&&!$("upgradeView").hidden&&upgradePricePollAttempts<20){
-   upgradePricePollAttempts++;
-   clearTimeout(upgradePricePollTimer);
-   upgradePricePollTimer=setTimeout(()=>loadUpgradeTargets(true,true),1200);
-   $("upgradePriceNote").textContent="Получаем цены Steam для видимых скинов… "+upgradePricePollAttempts+"/12. Уже загруженные цены не пропадают.";
-  }else if(type==="skin"&&upgradePricePendingCount===0){
-   upgradePricePollAttempts=0;
-   $("upgradePriceNote").textContent="Цены Steam загружены для доступных предметов. Если у отдельного скина нет котировки, он останется недоступен для честного расчёта.";
-  }else if(upgradePricePollAttempts>=12&&upgradePricePendingCount>0){
-   $("upgradePriceNote").textContent="Часть цен пока не опубликована рынком. Попробуй позже; предметы без реальной котировки не допускаются к апгрейду.";
-  }
+  upgradePricePendingCount=0;
+  upgradePricePollAttempts=0;
+  $("upgradePriceNote").textContent="Демо-оценка по редкости. Рыночные котировки и внешние цены не используются в шансах.";
  }
 }
 function currentUpgradeSource(){return upgradeInventory.find(x=>x.id===Number($("upgradeSource").value))}
 function renderUpgradeTargets(){
  const source=currentUpgradeSource(),q=$("upgradeSearch").value.toLowerCase().trim();
+ const minValue=Number($("upgradeMinPrice").value||0)*100,maxValue=Number($("upgradeMaxPrice").value||0)*100;
  const list=upgradeTargets.filter(x=>{
   const targetValue=Number(x.demo_value_minor||x.value_minor||0);
   const sourceValue=Number(source?.demo_value_minor||source?.value_minor||0);
-  return (!source||!sourceValue||!targetValue||targetValue>sourceValue)&&(!q||(x.name+" "+x.rarity+" "+(x.weapon||"")).toLowerCase().includes(q));
+  return (!source||!sourceValue||!targetValue||targetValue>sourceValue)&&(!minValue||targetValue>=minValue)&&(!maxValue||targetValue<=maxValue)&&(!q||(x.name+" "+x.rarity+" "+(x.weapon||"")).toLowerCase().includes(q));
  });
+ const sortMode=$("upgradeSort").value;
+ if(sortMode==="price_asc")list.sort((x,y)=>Number(x.demo_value_minor||x.value_minor||0)-Number(y.demo_value_minor||y.value_minor||0));
+ if(sortMode==="price_desc")list.sort((x,y)=>Number(y.demo_value_minor||y.value_minor||0)-Number(x.demo_value_minor||x.value_minor||0));
  $("upgradeTargetCount").textContent=upgradePresetMode&&selectedUpgradeTarget?"Автоподбор · 1 цель":(upgradeTargetTotal?list.length+" из "+upgradeTargetTotal+" скинов":list.length+" на странице");
  if(!list.length){$("upgradeTargets").innerHTML='<div class="empty">'+(source?'Нет виртуальных целей дороже выбранного предмета. Выбери другой скин или сбрось поиск.':'Сначала выбери предмет из инвентаря.')+'</div>';$("doUpgrade").disabled=!selectedUpgradeTarget;return}
  $("upgradeTargets").innerHTML=list.map(x=>{const value=Number(x.demo_value_minor||x.value_minor||0),available=value>0;return '<button class="upgrade-target '+(selectedUpgradeTarget?.id===x.id?'selected':'')+(!available?' unpriced':'')+'" data-target="'+esc(x.id)+'" '+(!available?'disabled aria-disabled="true"':'')+'>'+(x.image_url?'<img src="'+esc(x.image_url)+'" alt="'+esc(x.name)+'" loading="lazy" decoding="async" onerror="this.hidden=true;this.nextElementSibling.hidden=false"><div class="upgrade-image-fallback" hidden>CS2</div>':'<div class="upgrade-image-fallback">CS2</div>')+'<strong>'+esc(x.name)+'</strong><small>'+esc(x.rarity)+' · '+(available?("DEMO · "+money(value,"₽")):"Нет виртуальной оценки")+'</small>'+skinMetaTags(x)+'</button>'}).join("");
