@@ -4114,12 +4114,26 @@ async def cmd_start(message: types.Message):
             ),
         )
 
-    # Legal links are intentionally omitted for the NEXORA launch;
-    # they can be added back once the owner provides the final documents.
+    # Public legal information and support for NEXORA customers.
     buttons = [[
         InlineKeyboardButton(
             text="🛍 Открыть магазин",
             web_app=WebAppInfo(url=f"{PUBLIC_BASE_URL}/"),
+        )
+    ], [
+        InlineKeyboardButton(
+            text="📄 Политика конфиденциальности",
+            url="https://telegra.ph/POLITIKA-KONFIDENCIALNOSTI-08-12-99",
+        )
+    ], [
+        InlineKeyboardButton(
+            text="📑 Публичная оферта",
+            url="https://telegra.ph/PUBLICHNAYA-OFERTA-08-12-15",
+        )
+    ], [
+        InlineKeyboardButton(
+            text="💬 Поддержка",
+            url="https://t.me/FrezzyBrezzy1",
         )
     ]]
     if is_admin(message.from_user.id):
@@ -4188,11 +4202,17 @@ async def cmd_cases_help(message: types.Message):
 
 @dp.message(Command("help"))
 async def cmd_help(message: types.Message):
+    keyboard = InlineKeyboardMarkup(inline_keyboard=[
+        [InlineKeyboardButton(text="💬 Написать в поддержку", url="https://t.me/FrezzyBrezzy1")],
+        [InlineKeyboardButton(text="📄 Политика конфиденциальности", url="https://telegra.ph/POLITIKA-KONFIDENCIALNOSTI-08-12-99")],
+        [InlineKeyboardButton(text="📑 Публичная оферта", url="https://telegra.ph/PUBLICHNAYA-OFERTA-08-12-15")],
+    ])
     await message.answer(
-        "QR BOT PRO — магазин цифровых товаров и услуг.\n\n"
-        "/start — открыть магазин\n"
-        "/help — помощь\n\n"
-        "Если у вас есть вопрос по заказу, обратитесь к администратору."
+        "NEXORA — магазин цифровых товаров.\\n\\n"
+        "/start — открыть магазин\\n"
+        "/help — помощь\\n\\n"
+        "Поддержка: @FrezzyBrezzy1",
+        reply_markup=keyboard,
     )
 
 
