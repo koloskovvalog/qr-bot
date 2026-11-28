@@ -713,6 +713,12 @@ main{max-width:1120px!important}
 .demo-note{font-size:10px;line-height:1.5;color:#87939a;margin:13px 2px 0}
 @media(max-width:760px){.demo-product-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.demo-visual{height:95px}.demo-section{padding:13px}}
 
+/* Compact storefront: bring real products above the fold */
+.compact-trust-strip{margin:8px 0 16px;padding:10px 12px}
+#catalogView>.section{margin-top:8px}
+.catalog-subtitle{margin:4px 0 0}
+#catalogView .search{margin-top:2px}
+#catalogView .filters{padding-top:7px;padding-bottom:7px}
 /* NEXORA swipeable catalog cards */
 .product-swipe-card{cursor:pointer;touch-action:pan-y;transition:opacity .18s ease,transform .18s ease}
 .product-swipe-card:focus-visible{outline:2px solid var(--gold);outline-offset:3px}
@@ -747,39 +753,8 @@ main{max-width:1120px!important}
   <button class="ux-shortcut" data-go="profile"><span>♙</span>Профиль</button>
  </div>
 </div>
-<div class="showcase-head"><div><h2>Исследуй NEXORA</h2><p>Популярные направления цифрового мира</p></div><span class="count">ВИТРИНА</span></div>
-<div class="showcase-label">КАТЕГОРИИ МАГАЗИНА</div>
-<div class="showcase-grid" id="showcaseGrid">
-<button class="showcase-tile" data-showcase="Подписки" style="--tile-image:url('https://images.unsplash.com/photo-1611162616475-46b635cb6868?w=700&auto=format&fit=crop')"><span class="tile-icon">✦</span><strong>Подписки и AI</strong><small>Нейросети · Premium-сервисы</small></button>
-<button class="showcase-tile" data-showcase="Развлечения" style="--tile-image:url('https://images.unsplash.com/photo-1485846234645-a62644f84728?w=700&auto=format&fit=crop')"><span class="tile-icon">▶</span><strong>Кино и музыка</strong><small>Стриминг · Развлечения</small></button>
-<button class="showcase-tile" data-showcase="Игры" style="--tile-image:url('https://images.unsplash.com/photo-1542751371-adc38448a05e?w=700&auto=format&fit=crop')"><span class="tile-icon">◇</span><strong>Игры и ключи</strong><small>Игровой контент · Пополнение</small></button>
-<button class="showcase-tile" data-showcase="Сервисы" style="--tile-image:url('https://images.unsplash.com/photo-1558494949-ef010cbdcc31?w=700&auto=format&fit=crop')"><span class="tile-icon">⌁</span><strong>VPN и сервисы</strong><small>Цифровые инструменты</small></button>
-<button class="showcase-tile" data-showcase="Аккаунты и мессенджеры" style="--tile-image:url('https://images.unsplash.com/photo-1611746872915-64382b5c76da?w=700&auto=format&fit=crop')"><span class="tile-icon">✈</span><strong>Мессенджеры</strong><small>Telegram · Discord</small></button>
-<button class="showcase-tile" data-showcase="Другое" style="--tile-image:url('https://images.unsplash.com/photo-1516321318423-f06f85e504b3?w=700&auto=format&fit=crop')"><span class="tile-icon">✧</span><strong>Цифровые товары</strong><small>Полезные решения каждый день</small></button>
-<button class="showcase-tile" data-showcase="Другое" style="--tile-image:url('https://images.unsplash.com/photo-1556742049-0cfed4f6a45d?w=700&auto=format&fit=crop')"><span class="tile-icon">▣</span><strong>Подарочные карты</strong><small>Коды · Баланс · Подарки</small></button>
-<button class="showcase-tile" data-showcase="Сервисы" style="--tile-image:url('https://images.unsplash.com/photo-1518770660439-4636190af475?w=700&auto=format&fit=crop')"><span class="tile-icon">⌘</span><strong>Софт и утилиты</strong><small>Программы · Инструменты</small></button>
-<button class="showcase-tile" data-showcase="Сервисы" style="--tile-image:url('https://images.unsplash.com/photo-1544197150-b99a580bb7a8?w=700&auto=format&fit=crop')"><span class="tile-icon">☁</span><strong>Облачные сервисы</strong><small>Хранение · Работа · Файлы</small></button>
-<button class="showcase-tile" data-showcase="Другое" style="--tile-image:url('https://images.unsplash.com/photo-1558655146-d09347e92766?w=700&auto=format&fit=crop')"><span class="tile-icon">✎</span><strong>Дизайн и творчество</strong><small>Графика · Креатив · Ресурсы</small></button>
-<button class="showcase-tile" data-showcase="Подписки" style="--tile-image:url('https://images.unsplash.com/photo-1511707171634-5f897ff02aa9?w=700&auto=format&fit=crop')"><span class="tile-icon">▧</span><strong>Мобильные сервисы</strong><small>Приложения · Premium</small></button>
-<button class="showcase-tile" data-showcase="Игры" style="--tile-image:url('https://images.unsplash.com/photo-1493711662062-fa541adb3fc8?w=700&auto=format&fit=crop')"><span class="tile-icon">♜</span><strong>Игровые подписки</strong><small>Игровые бонусы · Доступ</small></button>
-<button class="showcase-tile" data-showcase="Развлечения" style="--tile-image:url('https://images.unsplash.com/photo-1516280440614-37939bbacd81?w=700&auto=format&fit=crop')"><span class="tile-icon">♫</span><strong>Музыка и аудио</strong><small>Стриминг · Аудиоконтент</small></button>
-</div>
-<p class="showcase-disclaimer">Категории цифрового магазина NEXORA. Актуальные товары, цены и условия заказа публикуются в основном каталоге.</p>
-<div class="demo-section">
- <div class="showcase-head"><div><h2>Категории магазина</h2><p>Основные направления цифровых товаров и сервисов</p></div></div>
- <div class="demo-product-grid">
-  <article class="demo-product"><div class="demo-visual ai"><img src="https://cdn.simpleicons.org/openai/FFFFFF" alt="" loading="lazy"><span>AI & PRODUCTIVITY</span></div><div class="demo-info"><b>AI-подписки</b><small>Нейросети и инструменты для работы</small><em>КАТЕГОРИЯ</em></div></article>
-  <article class="demo-product"><div class="demo-visual music"><img src="https://cdn.simpleicons.org/spotify/1ED760" alt="" loading="lazy"><span>MUSIC STREAMING</span></div><div class="demo-info"><b>Музыкальные сервисы</b><small>Премиум-доступ и музыка без границ</small><em>КАТЕГОРИЯ</em></div></article>
-  <article class="demo-product"><div class="demo-visual video"><img src="https://cdn.simpleicons.org/youtube/FF0033" alt="" loading="lazy"><span>VIDEO & ENTERTAINMENT</span></div><div class="demo-info"><b>Видео-подписки</b><small>Кино, видео и развлечения</small><em>КАТЕГОРИЯ</em></div></article>
-  <article class="demo-product"><div class="demo-visual chat"><img src="https://cdn.simpleicons.org/telegram/26A5E4" alt="" loading="lazy"><span>MESSENGERS</span></div><div class="demo-info"><b>Мессенджеры</b><small>Дополнительные функции и возможности</small><em>КАТЕГОРИЯ</em></div></article>
-  <article class="demo-product"><div class="demo-visual games"><img src="https://cdn.simpleicons.org/steam/FFFFFF" alt="" loading="lazy"><span>GAMING</span></div><div class="demo-info"><b>Игровой контент</b><small>Пополнение, ключи и цифровые товары</small><em>КАТЕГОРИЯ</em></div></article>
-  <article class="demo-product"><div class="demo-visual tools"><img src="https://cdn.simpleicons.org/discord/5865F2" alt="" loading="lazy"><span>COMMUNITY</span></div><div class="demo-info"><b>Коммуникации</b><small>Сервисы для общения и сообществ</small><em>КАТЕГОРИЯ</em></div></article>
-  <article class="demo-product"><div class="demo-visual cloud"><span class="demo-cloud-icon">☁</span><span>CLOUD & STORAGE</span></div><div class="demo-info"><b>Облачные решения</b><small>Хранилища и цифровые инструменты</small><em>КАТЕГОРИЯ</em></div></article>
-  <article class="demo-product"><div class="demo-visual gift"><span class="demo-cloud-icon">✦</span><span>GIFT CARDS</span></div><div class="demo-info"><b>Подарочные карты</b><small>Цифровые коды и сертификаты</small><em>КАТЕГОРИЯ</em></div></article>
- </div>
- <p class="demo-note">Выберите нужное направление в каталоге. Конкретные предложения и условия продажи указываются отдельно для каждой опубликованной позиции.</p>
-</div>
-<div class="store-trust-strip"><span>01 <b>Выбери товар</b></span><i></i><span>02 <b>Оформи заказ</b></span><i></i><span>03 <b>Следи за статусом</b></span></div>
+<div class="store-trust-strip compact-trust-strip"><span>✦ <b>Выбери товар</b></span><i></i><span>✓ <b>Оформи заказ</b></span></div>
+<span>01 <b>Выбери товар</b></span><i></i><span>02 <b>Оформи заказ</b></span><i></i><span>03 <b>Следи за статусом</b></span></div>
 <div class="section"><div><h2>Каталог товаров</h2><p class="catalog-subtitle">Цифровые товары и услуги NEXORA</p></div><span class="count" id="count"></span></div>
 <input class="search" id="search" type="search" placeholder="⌕  Поиск по каталогу…">
 <div class="catalog-tools"><span class="muted" id="catalogResultHint">Подборка цифровых товаров</span><select id="catalogSort" aria-label="Сортировка каталога"><option value="recommended">Рекомендуемые</option><option value="price_asc">Сначала дешевле</option><option value="price_desc">Сначала дороже</option><option value="name">По названию</option></select></div>
