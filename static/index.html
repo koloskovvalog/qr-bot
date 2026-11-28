@@ -627,6 +627,12 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
 .filters{padding:12px 0 5px}.chip{border-color:#353b47;background:#151820}.chip.active{background:#302719;border-color:#b08b45;color:#f4d98e}
 .search{min-height:49px;border-radius:13px;background:#11151b;border-color:#353b47}
 .store-note{border-style:solid;border-color:#3a414c;background:linear-gradient(120deg,#171b22,#11151a);line-height:1.7}.store-note strong{color:#f0d48a}.store-note a{color:#f0d48a;text-decoration:none;font-weight:850}
+.store-footer{margin:20px 0 12px;padding:22px 18px;border:1px solid #303743;border-radius:16px;background:linear-gradient(145deg,#171b22,#101319)}
+.store-footer-brand{font-size:18px;font-weight:1000;letter-spacing:2px;color:#f0d48a}
+.store-footer p{max-width:560px;color:#929aa8;font-size:11px;line-height:1.6}
+.store-footer-links{display:flex;flex-wrap:wrap;gap:12px;margin:14px 0}
+.store-footer-links a{font-size:10px;color:#e6d3a0;text-decoration:none}
+.store-footer small{color:#697282;font-size:9px;letter-spacing:1px}
 @media(max-width:620px){.ux-home{grid-template-columns:1fr!important}.ux-welcome{min-height:0!important;padding:19px!important}.ux-shortcuts{grid-template-columns:repeat(3,minmax(0,1fr))!important}.ux-shortcut{flex-direction:column;text-align:center;justify-content:center;gap:5px;padding:10px 5px!important;font-size:10px!important}.ux-shortcut span{width:auto}.store-benefits{gap:5px}.store-benefits span{font-size:8px;padding:6px 7px}.store-trust-strip{gap:7px;padding:11px;font-size:8px}.store-trust-strip i{width:9px}.store-trust-strip b{font-size:9px}.product{min-height:220px!important}.product .art{height:76px}}
 </style>
 </head>
@@ -701,12 +707,12 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
  <div class="wallet-card"><div><small>Денежный баланс</small><strong id="walletBalance">0,00 ₽</strong></div><span>₽ RUB</span></div>
  <div class="wallet-topup-panel">
   <button type="button" class="goldbtn wallet-topup-button" id="walletTopupBtn">＋ Пополнить баланс</button>
-  <div class="wallet-topup-caption">Безопасная оплата через TeleBotly Pay</div>
+  <div class="wallet-topup-caption">Приём платежей RollyPay подключается отдельно. Не пополняйте баланс до появления подтверждённой платёжной формы.</div>
  </div>
  <div id="walletTopupModal" class="wallet-topup-modal" hidden>
   <div class="wallet-topup-dialog">
    <button type="button" class="wallet-topup-close" id="walletTopupClose" aria-label="Закрыть">×</button>
-   <div class="wallet-topup-eyebrow">SHIRPDROP WALLET</div>
+   <div class="wallet-topup-eyebrow">NEXORA WALLET</div>
    <h3>Пополнение баланса</h3>
    <p>Выбери сумму пополнения. Баланс зачислится после подтверждения платежа.</p>
    <div class="wallet-topup-presets">
@@ -810,6 +816,8 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
 </section>
 <div class="cartbar" id="cartbar" hidden><div><div class="cartmeta" id="cartCount">Корзина · 0</div><div class="muted" id="cartTotal"></div></div><div class="cart-actions"><button class="cart-clear" id="clearCart" type="button">Очистить</button><button class="goldbtn" id="checkout">Оформить заказ</button></div></div>
 <div class="notice store-note"><strong>Нужна помощь с покупкой?</strong><br>Напиши в поддержку <a href="https://t.me/FrezzyBrezzy1" target="_blank" rel="noopener">@FrezzyBrezzy1</a>. Статус оформленного заказа можно проверить в разделе «Заказы».</div>
+<footer class="store-footer"><div class="store-footer-brand">NEXORA</div><p>Цифровые товары и услуги. По вопросам заказов и работы магазина обращайтесь в поддержку.</p><div class="store-footer-links"><a href="https://telegra.ph/POLITIKA-KONFIDENCIALNOSTI-08-12-99" target="_blank" rel="noopener">Политика конфиденциальности</a><a href="https://telegra.ph/PUBLICHNAYA-OFERTA-08-12-15" target="_blank" rel="noopener">Публичная оферта</a><a href="https://t.me/FrezzyBrezzy1" target="_blank" rel="noopener">Поддержка</a></div><small>© NEXORA · Цифровой магазин</small></footer>
+
 <nav class="bottom-nav" id="bottomNav" aria-label="Основная навигация">
  <button data-nav="catalog" class="active"><span>⌂</span>Магазин</button>
  <button data-nav="cases"><span>▣</span>Кейсы</button>
