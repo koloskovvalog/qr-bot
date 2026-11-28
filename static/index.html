@@ -713,6 +713,13 @@ main{max-width:1120px!important}
 .demo-note{font-size:10px;line-height:1.5;color:#87939a;margin:13px 2px 0}
 @media(max-width:760px){.demo-product-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.demo-visual{height:95px}.demo-section{padding:13px}}
 
+/* NEXORA swipeable catalog cards */
+.product-swipe-card{cursor:pointer;touch-action:pan-y;transition:opacity .18s ease,transform .18s ease}
+.product-swipe-card:focus-visible{outline:2px solid var(--gold);outline-offset:3px}
+.product-swipe-card .fact-label{display:block;color:var(--gold2);font-size:9px;font-weight:900;letter-spacing:1.2px;margin-bottom:5px}
+.product-swipe-card .swipe-hint{display:block;margin-top:8px;color:#8f887a;font-size:9px;text-align:right;letter-spacing:.2px}
+.product-swipe-card.product-hiding{opacity:0;transform:translateY(28px) scale(.96)}
+.restore-hidden{display:block;margin:12px auto 0;border:1px solid #806832;border-radius:10px;padding:10px 14px;background:#211b10;color:var(--gold2);font-weight:800}
 /* NEXORA marketplace detail view */
 .product-more{display:flex;align-items:center;justify-content:space-between;width:100%;margin-top:12px;padding:10px 0 0;border:0;border-top:1px solid rgba(255,255,255,.09);background:transparent;color:var(--gold2);font-size:12px;font-weight:700;cursor:pointer}
 .product-more span{font-size:17px}
@@ -957,6 +964,7 @@ main{max-width:1120px!important}
 const tg=window.Telegram?.WebApp;tg?.ready();tg?.expand();const initData=tg?.initData||"";
 const STORE_MODE="digital";const headers={"Content-Type":"application/json","X-Telegram-Init-Data":initData,"X-Store-Mode":STORE_MODE};const $=id=>document.getElementById(id);
 let products=[],cart=new Map(),category="Все",query="";
+let hiddenCatalogProducts=new Set();
 let favorites=new Set();try{favorites=new Set(JSON.parse(localStorage.getItem("nexora_favorites")||"[]").map(Number))}catch(e){}
 let catalogSort="recommended";
 const icons=[["chatgpt","✦"],["нейросет","✦"],["netflix","▶"],["spotify","♫"],["youtube","▶"],["steam","◆"],["telegram","✈"],["discord","◈"],["vpn","⌁"],["ключ","▣"],["подароч","🎁"]];
@@ -989,19 +997,42 @@ function money(n,c){return (Number(n)/100).toFixed(2)+" "+c}
 async function api(url,options={}){const r=await fetch(url,{...options,headers:{...headers,...(options.headers||{})}});let d={};const raw=await r.text();try{d=raw?JSON.parse(raw):{}}catch(_){d={message:raw.replace(/<[^>]*>/g," ").replace(/\s+/g," ").trim()}}if(!r.ok)throw new Error(d.message||d.error||"Ошибка запроса: "+r.status);return d}
 function renderFilters(){const cats=["Все",...new Set(products.map(categoryFor)),"♡ Избранное"];$("filters").innerHTML=cats.map(c=>'<button class="chip '+(category===c?"active":"")+'" data-cat="'+esc(c)+'">'+esc(c)+'</button>').join("");document.querySelectorAll("[data-cat]").forEach(b=>b.onclick=()=>{category=b.dataset.cat;renderFilters();renderProducts()})}
 function renderProducts(){
- let list=products.filter(p=>(category==="Все"||(category==="♡ Избранное"?favorites.has(Number(p.id)):categoryFor(p)===category))&&((p.title+" "+(p.description||"")).toLowerCase().includes(query)));
+ let list=products.filter(p=>!hiddenCatalogProducts.has(Number(p.id))&&(category==="Все"||(category==="♡ Избранное"?favorites.has(Number(p.id)):categoryFor(p)===category))&&((p.title+" "+(p.description||"")).toLowerCase().includes(query)));
  if(catalogSort==="price_asc")list.sort((a,b)=>Number(a.price_minor)-Number(b.price_minor));
  if(catalogSort==="price_desc")list.sort((a,b)=>Number(b.price_minor)-Number(a.price_minor));
  if(catalogSort==="name")list.sort((a,b)=>a.title.localeCompare(b.title,"ru"));
  $("count").textContent=list.length+" поз.";
- if($("catalogResultHint"))$("catalogResultHint").textContent=category==="♡ Избранное"?"Ваш список избранного":(list.length+" товаров в каталоге");
- if(!list.length){$("products").innerHTML='<div class="empty">'+(category==="♡ Избранное"?"Здесь пока пусто. Нажмите ♡ на карточке товара, чтобы сохранить его.":"Ничего не найдено. Попробуйте изменить запрос.")+'</div>';return}
- $("products").innerHTML=list.map(p=>'<article class="product"><div class="art product-art">'+artworkFor(p)+'<span class="art-sheen"></span></div><div class="product-head"><div><span class="tag">'+esc(categoryFor(p).toUpperCase())+'</span><h3>'+esc(p.title)+'</h3></div><button class="favorite-btn '+(favorites.has(Number(p.id))?"active":"")+'" data-favorite="'+p.id+'" aria-label="Добавить в избранное">'+(favorites.has(Number(p.id))?"♥":"♡")+'</button></div><div class="desc">'+esc(p.description||"Описание уточняется")+'</div><div class="bottom"><span class="price">'+money(p.price_minor,p.currency)+'</span><div class="product-actions"><button class="buy" data-add="'+p.id+'">'+(cart.has(p.id)?"В корзине · "+cart.get(p.id)+" шт.":"+ Добавить")+'</button>'+(cart.has(p.id)?'<button class="cart-remove" data-remove="'+p.id+'" aria-label="Убрать один">−</button>':"")+'</div></div><button type="button" class="product-more" data-detail="'+p.id+'">Подробнее о товаре <span>→</span></button></article>').join("");
- document.querySelectorAll("[data-add]").forEach(b=>b.onclick=()=>addCart(Number(b.dataset.add)));
- document.querySelectorAll("[data-remove]").forEach(b=>b.onclick=()=>removeCartOne(Number(b.dataset.remove)));
- document.querySelectorAll("[data-favorite]").forEach(b=>b.onclick=()=>{const id=Number(b.dataset.favorite);if(favorites.has(id))favorites.delete(id);else favorites.add(id);try{localStorage.setItem("nexora_favorites",JSON.stringify([...favorites]))}catch(e){}renderProducts();toast(favorites.has(id)?"Добавлено в избранное":"Удалено из избранного")});
- document.querySelectorAll("[data-detail]").forEach(b=>b.onclick=()=>openProductDetail(Number(b.dataset.detail)));
+ if($("catalogResultHint"))$("catalogResultHint").textContent=category==="♡ Избранное"?"Ваш список избранного":(list.length+" товаров · свайп вниз — скрыть");
+ if(!list.length){
+  const hasHidden=products.some(p=>hiddenCatalogProducts.has(Number(p.id)));
+  $("products").innerHTML='<div class="empty">'+(hasHidden?'Вы просмотрели все доступные карточки. <button type="button" class="restore-hidden" id="restoreHiddenProducts">Показать скрытые товары</button>':'Ничего не найдено. Попробуйте изменить запрос.')+'</div>';
+  const restore=$("restoreHiddenProducts");if(restore)restore.onclick=()=>{hiddenCatalogProducts.clear();renderProducts();toast("Скрытые карточки возвращены")};
+  return;
+ }
+ $("products").innerHTML=list.map(p=>'<article class="product product-swipe-card" data-product-card="'+p.id+'" tabindex="0" role="button" aria-label="Открыть товар '+esc(p.title)+'"><div class="art product-art">'+artworkFor(p)+'<span class="art-sheen"></span></div><div class="product-head"><div><span class="tag">'+esc(categoryFor(p).toUpperCase())+'</span><h3>'+esc(p.title)+'</h3></div><button class="favorite-btn '+(favorites.has(Number(p.id))?"active":"")+'" data-favorite="'+p.id+'" aria-label="Добавить в избранное">'+(favorites.has(Number(p.id))?"♥":"♡")+'</button></div><div class="desc"><span class="fact-label">О ТОВАРЕ</span>'+esc(p.description||"Описание от продавца пока не добавлено")+'</div><div class="bottom"><span class="price">'+money(p.price_minor,p.currency)+'</span><div class="product-actions"><button class="buy" data-add="'+p.id+'">'+(cart.has(p.id)?"В корзине · "+cart.get(p.id)+" шт.":"+ Добавить")+'</button>'+(cart.has(p.id)?'<button class="cart-remove" data-remove="'+p.id+'" aria-label="Убрать один">−</button>':"")+'</div></div><button type="button" class="product-more" data-detail="'+p.id+'">Подробнее о товаре <span>↑</span></button><span class="swipe-hint">↑ Подробнее · ↓ Скрыть</span></article>').join("");
+ document.querySelectorAll("[data-add]").forEach(b=>b.onclick=e=>{e.stopPropagation();addCart(Number(b.dataset.add))});
+ document.querySelectorAll("[data-remove]").forEach(b=>b.onclick=e=>{e.stopPropagation();removeCartOne(Number(b.dataset.remove))});
+ document.querySelectorAll("[data-favorite]").forEach(b=>b.onclick=e=>{e.stopPropagation();const id=Number(b.dataset.favorite);if(favorites.has(id))favorites.delete(id);else favorites.add(id);try{localStorage.setItem("nexora_favorites",JSON.stringify([...favorites]))}catch(e){}renderProducts();toast(favorites.has(id)?"Добавлено в избранное":"Удалено из избранного")});
+ document.querySelectorAll("[data-detail]").forEach(b=>b.onclick=e=>{e.stopPropagation();openProductDetail(Number(b.dataset.detail))});
+ document.querySelectorAll("[data-product-card]").forEach(card=>{
+  const id=Number(card.dataset.productCard);let touchStart=null;
+  card.addEventListener("touchstart",e=>{if(e.touches.length!==1)return;touchStart={x:e.touches[0].clientX,y:e.touches[0].clientY}},{passive:true});
+  card.addEventListener("touchend",e=>{
+   if(!touchStart||!e.changedTouches.length)return;
+   const dx=e.changedTouches[0].clientX-touchStart.x,dy=e.changedTouches[0].clientY-touchStart.y;touchStart=null;
+   if(Math.abs(dy)<55||Math.abs(dy)<Math.abs(dx)*1.25)return;
+   e.preventDefault();
+   if(dy<0)openProductDetail(id);else hideCatalogProduct(id,card);
+  },{passive:false});
+  card.addEventListener("click",e=>{if(e.target.closest("button"))return;openProductDetail(id)});
+  card.addEventListener("keydown",e=>{if(e.target===card&&(e.key==="Enter"||e.key===" ")){e.preventDefault();openProductDetail(id)}});
+ });
 }
+function hideCatalogProduct(id,card){
+ hiddenCatalogProducts.add(Number(id));
+ if(card){card.classList.add("product-hiding");setTimeout(()=>{if(card.isConnected)renderProducts()},180)}else renderProducts();
+}
+
 function addCart(id){cart.set(id,(cart.get(id)||0)+1);updateCart();renderProducts();toast("Добавлено в корзину")}
 function removeCartOne(id){const n=cart.get(id)||0;if(n<=1)cart.delete(id);else cart.set(id,n-1);updateCart();renderProducts()}
 function updateCart(){let qty=0,total=0,currency="RUB";for(const [id,n] of cart){const p=products.find(x=>x.id===id);if(p){qty+=n;total+=p.price_minor*n;currency=p.currency}}$("cartbar").hidden=qty===0;$("cartCount").textContent="Корзина · "+qty+" шт.";$("cartTotal").textContent=money(total,currency)}
