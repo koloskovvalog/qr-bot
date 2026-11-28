@@ -1563,7 +1563,7 @@ async def open_case(request):
                     "image_url": selected.get("image_url"),
                     "value_minor": selected["value_minor"],
                     "market_price_minor": market_minor,
-                    "sell_value_minor": ((market_minor or int(row["value_minor"] or 0)) * 90 // 100),
+                    "sell_value_minor": ((market_minor or int(selected["value_minor"] or 0)) * 90 // 100),
                     "inventory_id": inventory_id,
                     "opening_id": opening_id,
                     "chance_percent": round(selected["weight"] * 100 / total, 2),
