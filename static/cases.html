@@ -769,6 +769,7 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
 
 /* Steam identity card */
 .steam-connect-card{margin:14px 0 18px;padding:16px;border:1px solid rgba(112,151,202,.3);border-radius:18px;background:linear-gradient(145deg,rgba(24,43,66,.94),rgba(17,23,33,.98));box-shadow:0 12px 30px rgba(0,0,0,.18)}.steam-connect-head{display:flex;align-items:center;gap:12px}.steam-logo{width:42px;height:42px;display:grid;place-items:center;flex:0 0 42px;border-radius:13px;background:linear-gradient(145deg,#2c5a85,#18314e);color:#e8f3ff;font-size:23px;font-weight:900}.steam-connect-copy{display:flex;flex-direction:column;gap:4px;min-width:0;flex:1}.steam-connect-copy strong{font-size:15px}.steam-connect-copy small,.steam-connect-foot{color:#9ba9bb;font-size:11px}.steam-status-dot{width:9px;height:9px;border-radius:50%;background:#7b8795;box-shadow:0 0 0 4px rgba(123,135,149,.12)}.steam-connect-card.is-connected .steam-status-dot{background:#45d49a;box-shadow:0 0 0 4px rgba(69,212,154,.13)}.steam-connect-detail{margin:13px 0;color:#c2ccda;font-size:12px;line-height:1.5;overflow-wrap:anywhere}.steam-connect-button{width:100%;min-height:46px;border:1px solid #4779a8;border-radius:12px;background:linear-gradient(135deg,#285783,#183b60);color:#fff;font-weight:800;font-size:14px}.steam-connect-button:disabled{opacity:.6}.steam-connect-card.is-connected .steam-connect-button{border-color:rgba(69,212,154,.35);background:rgba(35,106,79,.2);color:#9ce7c7}.steam-connect-foot{margin-top:10px;line-height:1.45}
+ .case-open-controls{display:grid;gap:10px;margin:18px 0 4px;padding:16px;border:1px solid #6b562c;border-radius:16px;background:#14120e}.case-open-count-label{font-size:11px;color:#d8c99e;font-weight:800}.case-open-count{width:100%;padding:12px;border-radius:10px;border:1px solid #6b562c;background:#0d0d0d;color:#f7f3e9}.case-open-buttons{display:grid;grid-template-columns:1fr 1fr;gap:9px}.case-open-buttons button{min-height:44px}.case-open-controls .muted{margin:0;line-height:1.45;text-align:center;font-size:10px}
 </style>
 </head>
 <body><main>
@@ -854,29 +855,18 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
   <button type="button" class="steam-connect-button" id="steamConnectButton">Войти через Steam</button>
   <div class="steam-connect-foot">Безопасная авторизация Steam OpenID. Пароль Steam не передаётся ShirpDrop.</div>
  </div>
- <div class="wallet-card"><div><small>Денежный баланс</small><strong id="walletBalance">0,00 ₽</strong></div><span>₽ RUB</span></div>
+ <div class="wallet-card"><div><small>Виртуальный баланс</small><strong id="walletBalance">0,00 ₽</strong></div><span>DEMO ₽</span></div>
  <div class="wallet-topup-panel">
-  <button type="button" class="goldbtn wallet-topup-button" id="walletTopupBtn">＋ Пополнить баланс</button>
-  <div class="wallet-topup-caption">Оплата через СБП · TeleBotly Pay</div>
+  <button type="button" class="goldbtn wallet-topup-button" id="walletTopupBtn">ⓘ Как работает демо-баланс</button>
+  <div class="wallet-topup-caption">Без оплаты · виртуальные рубли не имеют денежной стоимости</div>
  </div>
  <div id="walletTopupModal" class="wallet-topup-modal" hidden>
   <div class="wallet-topup-dialog">
    <button type="button" class="wallet-topup-close" id="walletTopupClose" aria-label="Закрыть">×</button>
-   <div class="wallet-topup-eyebrow">SHIRPDROP WALLET</div>
-   <h3>Пополнение баланса</h3>
-   <p>Выбери сумму. На странице TeleBotly Pay будет доступна оплата только через СБП. Баланс зачислится после подтверждения платежа.</p>
-   <div class="wallet-topup-presets">
-    <button type="button" data-topup-amount="5000">50 ₽</button>
-    <button type="button" data-topup-amount="10000">100 ₽</button>
-    <button type="button" data-topup-amount="30000">300 ₽</button>
-    <button type="button" data-topup-amount="50000">500 ₽</button>
-    <button type="button" data-topup-amount="100000">1 000 ₽</button>
-    <button type="button" data-topup-amount="500000">5 000 ₽</button>
-   </div>
-   <label class="wallet-topup-label" for="walletTopupCustom">Или введи сумму, ₽</label>
-   <input id="walletTopupCustom" type="number" min="10" max="100000" step="1" inputmode="numeric" placeholder="Например, 250">
-   <button type="button" class="goldbtn wallet-topup-pay" id="walletTopupPay">Перейти к оплате</button>
-   <small class="wallet-topup-hint">Минимум 10 ₽ · максимум 100 000 ₽</small>
+   <div class="wallet-topup-eyebrow">SHIRPDROP · DEMO MODE</div>
+   <h3>Виртуальный баланс</h3>
+   <p>Это игровая демоверсия. Кейсы открываются бесплатно. Продажа предметов начисляет виртуальные рубли по условной стоимости каталога. Пополнение за реальные деньги, вывод средств и перевод предметов на Steam отключены.</p>
+   <button type="button" class="goldbtn wallet-topup-pay" id="walletTopupPay">Понятно</button>
   </div>
  </div>
  <div id="profileStats" class="profile-grid"><div class="empty">Загрузка профиля…</div></div>
@@ -1126,9 +1116,10 @@ function selectCase(caseId){
   '<h2 class="case-caption">'+esc(c.title)+'</h2><p class="case-sub">'+esc(c.description||"Состав и предметы этого кейса")+'</p>'+
   '<div class="case-stage-meta"><span>✦ '+Number(c.items_total||c.items.length)+' предметов</span><span>'+(Number(c.reference_price_minor||0)>0?'Ориентир цены: '+money(c.reference_price_minor,"RUB"):'Цена уточняется')+'</span>'+('')+'</div></div></div>'+
    '<div class="case-preview"><div class="case-preview-head"><strong>Что может выпасть</strong><span>'+Number(c.items_total||c.items.length)+' предметов в кейсе</span></div><div class="case-preview-grid" id="casePreviewItems"></div><button type="button" class="case-preview-more" id="casePreviewMore">Посмотреть весь состав ↓</button></div>'+
-  '<div class="case-open-controls"><div class="notice"><strong>Открытие кейсов временно недоступно.</strong><br>Каталог и состав кейсов уже доступны для просмотра. Открытие включим после подключения поставщика реальных CS2-предметов и проверки платёжной модели.</div></div>'+
+  '<div class="case-open-controls"><div class="case-stage-meta"><span>БЕСПЛАТНО · DEMO</span><span>Без денежных ставок</span><span>До 5 открытий за раз</span></div><label class="case-open-count-label" for="caseOpenCount">Количество кейсов</label><select id="caseOpenCount" class="case-open-count"><option value="1">1 кейс</option><option value="2">2 кейса</option><option value="3">3 кейса</option><option value="4">4 кейса</option><option value="5">5 кейсов</option></select><div class="case-open-buttons"><button type="button" class="goldbtn" id="openCase">✦ Открыть с рулеткой</button><button type="button" class="buy" id="quickOpenCase">Быстрое открытие</button></div><p class="muted">Результат определяет сервер. Предметы виртуальные: они не поступают в Steam и не имеют денежной стоимости.</p></div>'+
   '<div id="caseReel" class="case-reel" hidden></div>';
  $("backToCases").onclick=()=>{$("caseDetailPanel").hidden=true;$("caseCatalogPanel").hidden=false;$("caseResult").innerHTML="";};
+ $("openCase").onclick=()=>openCase("spin");$("quickOpenCase").onclick=()=>openCase("quick");
  renderCaseCards();renderCaseItems(c.items||[]);renderCasePreview(c.items||[]);
  if(c.items_total>c.items.length){$("caseItems").insertAdjacentHTML("beforeend",'<div class="empty">Показаны '+c.items.length+' из '+c.items_total+' предметов. Шансы рассчитаны по полному составу кейса.</div>')}
  window.scrollTo?.({top:0,behavior:"smooth"});
@@ -1270,7 +1261,7 @@ let pendingUpgradeSourceId=null;
 let upgradeInventory=[],upgradeTargets=[],selectedUpgradeTarget=null,upgradeTargetPage=0,upgradeTargetTotal=0,upgradeTargetHasMore=false,upgradeTargetBusy=false,upgradeSearchTimer=null,upgradePresetMode=null,upgradePresetValue=null,upgradePricePollAttempts=0,upgradePricePollTimer=null,upgradePricePendingCount=0,upgradeInventoryLoadedAt=0,upgradeTargetsLoadedAt=0;
 async function loadUpgradeView(){
  if(!initData){$("upgradeTargets").innerHTML='<div class="empty">Откройте приложение через Telegram.</div>';return}
- $("doUpgrade").disabled=true;$("doUpgrade").textContent="Реальный апгрейд скоро";
+ $("doUpgrade").disabled=true;$("doUpgrade").textContent="Запустить демо-апгрейд";
  $("upgradeMode").onchange=()=>{selectedUpgradeTarget=null;upgradePresetMode=null;$("upgradeResult").innerHTML="";renderUpgradeSources();loadUpgradeTargets(true)};
  $("upgradeSearch").oninput=()=>{clearTimeout(upgradeSearchTimer);upgradeSearchTimer=setTimeout(()=>loadUpgradeTargets(true),120)};
  $("upgradeSourceSearch").oninput=renderUpgradeSources;
@@ -1439,7 +1430,7 @@ function renderUpgradeDuelCards(){
  renderCard($("upgradeTargetCard"),target,"ЖЕЛАЕМАЯ ЦЕЛЬ");
 }
 function renderUpgradeChance(){
- $("doUpgrade").disabled=true;$("doUpgrade").textContent="Реальный апгрейд скоро";
+ $("doUpgrade").disabled=true;$("doUpgrade").textContent="Запустить демо-апгрейд";
  const source=currentUpgradeSource(),wheel=$("upgradeWheel");
  renderUpgradeDuelCards();
  const setEmpty=(message)=>{
@@ -1451,8 +1442,8 @@ function renderUpgradeChance(){
   $("doUpgrade").disabled=true;
  };
  if(!source||!selectedUpgradeTarget){setEmpty("Выбери предмет для ставки и целевой скин");return}
- const sourceValue=Number($("upgradeMode").value==="skin"?source.market_price_minor:source.value_minor);
- const targetValue=Number($("upgradeMode").value==="skin"?selectedUpgradeTarget.market_price_minor:selectedUpgradeTarget.value_minor);
+ const sourceValue=Number(source.market_price_minor||source.value_minor||0);
+ const targetValue=Number(selectedUpgradeTarget.market_price_minor||selectedUpgradeTarget.value_minor||0);
  if(!sourceValue||!targetValue){
   $("upgradeChance").textContent="Цена уточняется";$("upgradeWheelPercent").textContent="—%";
   $("upgradeWheelMultiplier").textContent="ЦЕНА УТОЧНЯЕТСЯ";
@@ -1477,10 +1468,10 @@ function renderUpgradeChance(){
  wheel.style.setProperty("--chance",chance+"%");
  $("upgradeWheelStatus").textContent="Золотой сектор — успех · тёмный сектор — неудача";
  $("upgradeTargetInfo").textContent=source.item_name+" → "+selectedUpgradeTarget.name+" · X"+multiplier.toFixed(2);
- $("doUpgrade").disabled=true;
+ $("doUpgrade").disabled=false;
+ $("doUpgrade").textContent="Запустить демо-апгрейд";
 }
 async function doUpgrade(){
- toast("Реальные апгрейды пока отключены. Сейчас доступны каталог, выбор цели и предварительный расчёт шанса.");return;
  const source=currentUpgradeSource(),target=selectedUpgradeTarget,type=$("upgradeMode").value;
  if(!source||!target)return;
  if(!confirm("Подтвердить демо-апгрейд? При неудаче предмет «"+source.item_name+"» будет списан из виртуального инвентаря. Это действие нельзя отменить."))return;
@@ -1515,8 +1506,8 @@ async function doUpgrade(){
   }
   wheelPanel?.classList.remove("wheel-spinning");
   wheelPanel?.classList.toggle("wheel-success",!!d.success);
-  $("upgradeWheelStatus").textContent=d.success?"✓ УСПЕХ — указатель остановился в золотом секторе":"✕ НЕУДАЧА — указатель остановился в тёмном секторе";
-  $("upgradeResult").innerHTML='<div class="upgrade-result '+(d.success?'is-success':'is-fail')+'"><strong>'+(d.success?'✓ УСПЕШНО!':'✕ НЕ ПОВЕЗЛО')+'</strong><div>'+esc(d.source_name)+' → '+esc(d.target.name)+'</div><div class="muted">Шанс: '+Number(d.chance_percent).toFixed(2)+'% · отдача 75% · преимущество площадки 25% · результат сервера: '+(d.success?'успех':'неудача')+'</div><p class="muted">'+esc(d.message)+'</p></div>';
+  $("upgradeWheelStatus").textContent=d.success?"✓ ДЕМО-УСПЕХ — виртуальный предмет получен":"✕ ДЕМО-НЕУДАЧА — виртуальный предмет ставки списан";
+  $("upgradeResult").innerHTML='<div class="upgrade-result '+(d.success?'is-success':'is-fail')+'"><strong>'+(d.success?'✓ ДЕМО УСПЕХ!':'✕ ДЕМО НЕУДАЧА')+'</strong><div>'+esc(d.source_name)+' → '+esc(d.target.name)+'</div><div class="muted">Шанс: '+Number(d.chance_percent).toFixed(2)+'% · виртуальные стоимости · результат определён сервером</div><p class="muted">'+esc(d.message)+'</p></div>';
   const inv=await api("/api/inventory");upgradeInventory=inv.items||[];selectedUpgradeTarget=null;renderUpgradeSources();
   renderUpgradeChance();
  }catch(e){wheelPanel?.classList.remove("wheel-spinning","wheel-success");wheel.style.transition="none";wheel.style.transform="rotate(0deg)";const pointer=wheel.parentElement.querySelector(".upgrade-wheel-pointer");if(pointer){pointer.getAnimations().forEach(a=>a.cancel());pointer.style.transition="none";pointer.style.transform="rotate(0deg)"}$("upgradeWheelStatus").textContent="Апгрейд не выполнен";$("upgradeResult").innerHTML='<div class="upgrade-result">'+esc(e.message)+'</div>';renderUpgradeChance()}
@@ -1524,21 +1515,12 @@ async function doUpgrade(){
 function openWalletTopup(){const modal=$("walletTopupModal");if(modal)modal.hidden=false}
 function closeWalletTopup(){const modal=$("walletTopupModal");if(modal)modal.hidden=true}
 async function submitWalletTopup(){
- const raw=String($("walletTopupCustom")?.value||"").trim().replace(",",".");
- const amount=Number(raw);
- if(!Number.isFinite(amount)||amount<10||amount>100000||Math.round(amount*100)!==amount*100){toast("Укажи сумму от 10 до 100 000 ₽");return}
- const button=$("walletTopupPay");button.disabled=true;button.textContent="Создаём платёж…";
- try{
-  const result=await api("/api/wallet/topups",{method:"POST",body:JSON.stringify({amount_minor:Math.round(amount*100)})});
-  if(!result.payment_url)throw new Error("Платёжная ссылка не получена");
-  closeWalletTopup();
-  if(tg?.openLink)tg.openLink(result.payment_url);else window.location.assign(result.payment_url);
- }catch(e){toast(e.message)}
- finally{button.disabled=false;button.textContent="Перейти к оплате"}
+ closeWalletTopup();
+ toast("Пополнение реальными деньгами отключено в демоверсии ShirpDrop.");
 }
-async function startSteamLogin(){const button=$("steamConnectButton");if(!button)return;button.disabled=true;button.textContent="Подключаем Steam…";try{const result=await api("/api/steam/connect",{method:"POST",body:"{}"});const target=new URL(result.auth_url);if(target.protocol!=="https:"||target.hostname!=="steamcommunity.com"||target.pathname!=="/openid/login")throw new Error("Получена некорректная ссылка Steam");if(tg?.openLink)tg.openLink(target.href);else window.location.assign(target.href);}catch(e){toast(e.message||"Не удалось открыть Steam");button.disabled=false;button.textContent="Повторить вход через Steam";}}
+function startSteamLogin(){const button=$("steamConnectButton");if(!button)return;button.disabled=true;button.textContent="Подключаем Steam…";try{const result=await api("/api/steam/connect",{method:"POST",body:"{}"});const target=new URL(result.auth_url);if(target.protocol!=="https:"||target.hostname!=="steamcommunity.com"||target.pathname!=="/openid/login")throw new Error("Получена некорректная ссылка Steam");if(tg?.openLink)tg.openLink(target.href);else window.location.assign(target.href);}catch(e){toast(e.message||"Не удалось открыть Steam");button.disabled=false;button.textContent="Повторить вход через Steam";}}
 function renderSteamConnection(steam){const card=$("steamConnectCard"),status=$("steamConnectStatus"),detail=$("steamConnectDetail"),button=$("steamConnectButton");if(!card||!status||!detail||!button)return;const connected=Boolean(steam&&steam.connected);card.classList.toggle("is-connected",connected);status.textContent=connected?"Steam подключён":"Не подключён";detail.textContent=connected?"SteamID64: "+String(steam.steam_id64||"—")+" · профиль подтверждён":"Подключи Steam, чтобы связать игровой профиль с ShirpDrop.";button.textContent=connected?"Переподключить Steam":"Войти через Steam";button.onclick=startSteamLogin;}
-async function loadProfile(){try{const [d,w,cash]=await Promise.all([api("/api/profile"),api("/api/wallet"),api("/api/wallet/cash")]);$("walletBalance").textContent=money(cash.balance_minor||0,"₽");renderSteamConnection(d.steam);$("profileStats").innerHTML='<div class="profile-stat"><strong>'+Number(d.points||0)+'</strong><small>Бонусных баллов</small></div><div class="profile-stat"><strong>'+Number(d.orders_count||0)+'</strong><small>Всего заказов</small></div><div class="profile-stat"><strong>'+Number(d.paid_orders_count||0)+'</strong><small>Оплачено</small></div><div class="profile-stat"><strong>'+Number(d.referrals_count||0)+'</strong><small>Приглашено друзей</small></div>';$("myReferralCode").textContent=d.referral_code;$("copyReferralCode").onclick=async()=>{try{await navigator.clipboard.writeText(d.referral_code);toast("Код скопирован")}catch(e){toast("Ваш код: "+d.referral_code)}};$("applyReferralCode").onclick=async()=>{try{const code=$("referralInput").value.trim();const r=await api("/api/referrals/apply",{method:"POST",body:JSON.stringify({code})});toast(r.message);$("referralInput").value="";loadProfile()}catch(e){toast(e.message)}};$("loyaltyHistory").innerHTML=(d.ledger||[]).map(x=>'<div class="order"><strong>'+(x.points_delta>0?"+":"")+x.points_delta+' баллов</strong><div>'+esc(x.reason==="purchase_reward"?"Покупка":x.reason==="referral_reward"?"Реферальный бонус":x.reason)+'</div><small>'+new Date(x.created_at).toLocaleString("ru-RU")+'</small></div>').join("")||'<div class="empty">Начислений пока нет.</div>';
+async function loadProfile(){try{const [d,w]=await Promise.all([api("/api/profile"),api("/api/wallet")]);$("walletBalance").textContent=money(w.balance_minor||0,"₽");renderSteamConnection(d.steam);$("profileStats").innerHTML='<div class="profile-stat"><strong>'+Number(d.points||0)+'</strong><small>Бонусных баллов</small></div><div class="profile-stat"><strong>'+Number(d.orders_count||0)+'</strong><small>Всего заказов</small></div><div class="profile-stat"><strong>'+Number(d.paid_orders_count||0)+'</strong><small>Оплачено</small></div><div class="profile-stat"><strong>'+Number(d.referrals_count||0)+'</strong><small>Приглашено друзей</small></div>';$("myReferralCode").textContent=d.referral_code;$("copyReferralCode").onclick=async()=>{try{await navigator.clipboard.writeText(d.referral_code);toast("Код скопирован")}catch(e){toast("Ваш код: "+d.referral_code)}};$("applyReferralCode").onclick=async()=>{try{const code=$("referralInput").value.trim();const r=await api("/api/referrals/apply",{method:"POST",body:JSON.stringify({code})});toast(r.message);$("referralInput").value="";loadProfile()}catch(e){toast(e.message)}};$("loyaltyHistory").innerHTML=(d.ledger||[]).map(x=>'<div class="order"><strong>'+(x.points_delta>0?"+":"")+x.points_delta+' баллов</strong><div>'+esc(x.reason==="purchase_reward"?"Покупка":x.reason==="referral_reward"?"Реферальный бонус":x.reason)+'</div><small>'+new Date(x.created_at).toLocaleString("ru-RU")+'</small></div>').join("")||'<div class="empty">Начислений пока нет.</div>';
 const drops=d.case_drops||[];
 $("caseDropHistory").innerHTML=drops.length?'<div class="case-drop-grid">'+drops.map(x=>'<article class="case-drop-card">'+(x.image_url?'<img src="'+esc(x.image_url)+'" alt="'+esc(x.item_name)+'" loading="lazy">':'<div class="case-drop-placeholder">CS2</div>')+'<div class="case-drop-info"><strong>'+esc(x.item_name)+'</strong><small>'+esc(x.rarity)+' · '+esc(x.case_title)+'</small><b>'+(x.value_minor?money(x.value_minor,"₽"):"Цена уточняется")+'</b><time>'+new Date(x.created_at).toLocaleString("ru-RU")+'</time></div><span class="demo-pill">АРХИВ</span></article>').join("")+'</div>':'<div class="empty">История старых виртуальных предметов пока пуста.</div>';
 }catch(e){$("profileStats").innerHTML='<div class="empty">'+esc(e.message)+'</div>';if($("caseDropHistory"))$("caseDropHistory").innerHTML='<div class="empty">Не удалось загрузить историю кейсов.</div>'}}
@@ -1575,11 +1557,11 @@ $("catalogTab").onclick=()=>switchTab("catalog");$("skinsTab").onclick=()=>switc
 $("clearCart").onclick=()=>{cart.clear();updateCart();renderProducts();toast("Корзина очищена")};
 document.body.classList.add("cases-store");
 document.querySelector(".brand").innerHTML="SHIRP<span>DROP</span>";
-document.querySelector(".pill").textContent="CS2 SKIN CLUB";
+document.querySelector(".pill").textContent="CS2 · DEMO MODE";
 document.querySelector(".ux-welcome strong").textContent="Добро пожаловать в ShirpDrop";
-document.querySelector(".ux-welcome p").textContent="Смотри каталог CS2-кейсов, подбирай скины для апгрейда и следи за своим инвентарём.";
+document.querySelector(".ux-welcome p").textContent="Открывай кейсы бесплатно, собирай виртуальный инвентарь и пробуй апгрейды. Никаких реальных платежей и вывода предметов.";
 document.querySelectorAll("[data-nav],[data-go]").forEach(b=>b.onclick=()=>switchTab(b.dataset.nav||b.dataset.go));
-$("walletTopupBtn").onclick=openWalletTopup;$("walletTopupClose").onclick=closeWalletTopup;$("walletTopupPay").onclick=submitWalletTopup;document.querySelectorAll("[data-topup-amount]").forEach(b=>b.onclick=()=>{$("walletTopupCustom").value=(Number(b.dataset.topupAmount)/100).toString();document.querySelectorAll("[data-topup-amount]").forEach(x=>x.classList.toggle("active",x===b))});$("walletTopupModal").addEventListener("click",e=>{if(e.target.id==="walletTopupModal")closeWalletTopup()});
+$("walletTopupBtn").onclick=openWalletTopup;$("walletTopupClose").onclick=closeWalletTopup;$("walletTopupPay").onclick=submitWalletTopup;$("walletTopupModal").addEventListener("click",e=>{if(e.target.id==="walletTopupModal")closeWalletTopup()});
 $("refreshLiveDrops").onclick=()=>loadLiveDrops(true);
 loadDemoClaimStatus();
 switchTab("cases");
