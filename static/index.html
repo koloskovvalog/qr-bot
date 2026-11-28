@@ -610,27 +610,40 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
 @media(max-width:620px){main{padding:14px 13px calc(100px + env(safe-area-inset-bottom))!important}.top{margin-bottom:14px!important}.ux-home{grid-template-columns:1fr!important;gap:9px}.ux-welcome{min-height:126px;padding:18px!important}.ux-shortcuts{grid-template-columns:repeat(3,minmax(0,1fr))!important}.ux-shortcut{min-height:65px!important}.section{margin-top:20px!important}.product{min-height:214px;padding:12px!important}.bottom-nav{padding-top:7px!important}.case-detail-page{border-radius:18px}.wallet-card strong{font-size:22px!important}}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important}}
 
+
+/* NEXORA storefront finish */
+.brand{font-size:23px;letter-spacing:2px}.brand span{color:#f0c96e}.pill{font-size:9px;letter-spacing:1.2px}
+.ux-home{grid-template-columns:minmax(0,1.35fr) minmax(210px,.65fr);gap:14px;margin:4px 0 16px}
+.ux-welcome{position:relative;overflow:hidden;min-height:180px;padding:24px!important;border-color:#55482f!important;background:radial-gradient(ellipse at 92% 10%,#d4a84b20,transparent 42%),linear-gradient(125deg,#222631,#151820 68%,#211b11)!important}
+.ux-welcome:after{content:"N";position:absolute;right:22px;bottom:-45px;font-size:180px;line-height:1;font-weight:1000;color:#e5c16b0b;pointer-events:none}
+.store-kicker{display:block;color:#e8c779;font-size:9px;font-weight:950;letter-spacing:2px;margin-bottom:12px}
+.ux-welcome strong{font-size:clamp(22px,3vw,31px);letter-spacing:-.7px;line-height:1.1;max-width:440px;margin-bottom:9px}
+.ux-welcome p{font-size:12px;line-height:1.65;max-width:470px;color:#c3c7d0}
+.store-benefits{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}.store-benefits span{font-size:9px;color:#e5d4a8;border:1px solid #625234;background:#171a20;border-radius:20px;padding:7px 9px}
+.ux-shortcuts{grid-template-columns:1fr!important;align-content:stretch;padding:12px!important}.ux-shortcut{display:flex;align-items:center;gap:10px;text-align:left;min-height:0;padding:13px!important;font-size:12px!important;border-radius:12px}.ux-shortcut span{font-size:18px!important;margin:0!important;width:26px;text-align:center}
+.store-trust-strip{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:13px 15px;margin:12px 0 20px;border:1px solid #303743;border-radius:13px;background:#11151b;color:#8f98a7;font-size:9px;letter-spacing:.5px}.store-trust-strip b{color:#d8dce4;font-size:10px;margin-left:4px}.store-trust-strip i{height:1px;width:20px;background:#4b505b}
+.catalog-subtitle{margin:5px 0 0;color:#8f98a7;font-size:11px}.section h2{font-size:21px;letter-spacing:-.45px}
+#products{align-items:stretch}.product{min-height:236px;border-radius:17px;padding:15px;transition:transform .18s,border-color .18s,box-shadow .18s;box-shadow:0 10px 24px #0002}.product:hover{transform:translateY(-3px);border-color:#8b713d;box-shadow:0 15px 32px #0005}.product .art{height:88px;border:1px solid #393d47;background:radial-gradient(circle at 50% 35%,#55472b,#25242a 68%,#171a20);font-size:38px}.product .tag{font-size:9px;letter-spacing:1.1px}.product h3{font-size:14px;line-height:1.4}.product .desc{font-size:11px;line-height:1.55;color:#aab1bd}.product .price{font-size:15px;color:#f3d58c}.product .buy{min-height:39px;padding:9px 12px;border-radius:10px}
+.filters{padding:12px 0 5px}.chip{border-color:#353b47;background:#151820}.chip.active{background:#302719;border-color:#b08b45;color:#f4d98e}
+.search{min-height:49px;border-radius:13px;background:#11151b;border-color:#353b47}
+.store-note{border-style:solid;border-color:#3a414c;background:linear-gradient(120deg,#171b22,#11151a);line-height:1.7}.store-note strong{color:#f0d48a}.store-note a{color:#f0d48a;text-decoration:none;font-weight:850}
+@media(max-width:620px){.ux-home{grid-template-columns:1fr!important}.ux-welcome{min-height:0!important;padding:19px!important}.ux-shortcuts{grid-template-columns:repeat(3,minmax(0,1fr))!important}.ux-shortcut{flex-direction:column;text-align:center;justify-content:center;gap:5px;padding:10px 5px!important;font-size:10px!important}.ux-shortcut span{width:auto}.store-benefits{gap:5px}.store-benefits span{font-size:8px;padding:6px 7px}.store-trust-strip{gap:7px;padding:11px;font-size:8px}.store-trust-strip i{width:9px}.store-trust-strip b{font-size:9px}.product{min-height:220px!important}.product .art{height:76px}}
 </style>
 </head>
 <body><main>
-<header class="top"><div class="brand">SHIRP<span>DROP</span></div><div class="pill">CS2 · DIGITAL STORE</div></header>
+<header class="top"><div class="brand">NEX<span>ORA</span></div><div class="pill">DIGITAL GOODS · STORE</div></header>
 <div class="tabs"><button class="tab active" id="catalogTab">Каталог</button><button class="tab" id="skinsTab">CS2 Скины</button><button class="tab" id="casesTab">CS2 Кейсы</button><button class="tab" id="upgradeTab">Апгрейд</button><button class="tab" id="ordersTab">Заказы</button><button class="tab" id="inventoryTab">Инвентарь</button></div>
 <section id="catalogView">
 <div class="ux-home" id="uxHome">
- <div class="ux-welcome"><strong>Рады видеть в NEXORA</strong><p>Выбирай цифровые товары и услуги, добавляй их в корзину и отслеживай заказы в личном кабинете.</p></div>
+ <div class="ux-welcome"><span class="store-kicker">NEXORA · DIGITAL MARKET</span><strong>Всё цифровое — в одном месте</strong><p>Выбирай нужный товар, добавляй в корзину и следи за заказом в личном кабинете. Поддержка всегда на связи.</p><div class="store-benefits"><span>✦ Удобный заказ</span><span>◷ Статус покупки</span><span>⌁ Поддержка</span></div></div>
  <div class="ux-shortcuts">
-  <button class="ux-shortcut" data-go="cases"><span>▣</span>Кейсы</button>
-  <button class="ux-shortcut" data-go="upgrade"><span>✦</span>Апгрейд</button>
-  <button class="ux-shortcut" data-go="inventory"><span>◇</span>Инвентарь</button>
-  <button class="ux-shortcut" data-go="orders"><span>▤</span>Заказы</button>
+  <button class="ux-shortcut" data-go="catalog"><span>⌕</span>Каталог</button>
+  <button class="ux-shortcut" data-go="orders"><span>▤</span>Мои заказы</button>
+  <button class="ux-shortcut" data-go="profile"><span>♙</span>Профиль</button>
  </div>
 </div>
-<section class="home-cases-section">
- <div class="section"><h2>Популярные CS2-кейсы</h2><button class="text-link" type="button" data-go="cases">Все кейсы →</button></div>
- <div id="homeCaseGrid" class="home-case-grid"><div class="empty">Загружаем кейсы…</div></div>
-</section>
-<div class="ux-hint"><strong>Как начать:</strong> выбери нужный товар в каталоге, добавь его в корзину и оформи заказ.</div>
-<div class="section"><h2>Каталог товаров</h2><span class="count" id="count"></span></div>
+<div class="store-trust-strip"><span>01 <b>Выбери товар</b></span><i></i><span>02 <b>Оформи заказ</b></span><i></i><span>03 <b>Следи за статусом</b></span></div>
+<div class="section"><div><h2>Каталог товаров</h2><p class="catalog-subtitle">Цифровые товары и услуги NEXORA</p></div><span class="count" id="count"></span></div>
 <input class="search" id="search" type="search" placeholder="⌕  Поиск по каталогу…">
 <div class="filters" id="filters"></div><div class="grid" id="products"><div class="empty">Загрузка каталога…</div></div></section>
 <section id="dropsView" hidden>
@@ -796,7 +809,7 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
 
 </section>
 <div class="cartbar" id="cartbar" hidden><div><div class="cartmeta" id="cartCount">Корзина · 0</div><div class="muted" id="cartTotal"></div></div><div class="cart-actions"><button class="cart-clear" id="clearCart" type="button">Очистить</button><button class="goldbtn" id="checkout">Оформить заказ</button></div></div>
-<div class="notice">Важно: оформление заказа не означает оплату. Оплата считается подтверждённой только после фактической проверки поступления средств. Перед запуском продаж укажите достоверные сведения о продавце, товарах, условиях оплаты, сроках исполнения, контактах и возвратах.</div>
+<div class="notice store-note"><strong>Нужна помощь с покупкой?</strong><br>Напиши в поддержку <a href="https://t.me/FrezzyBrezzy1" target="_blank" rel="noopener">@FrezzyBrezzy1</a>. Статус оформленного заказа можно проверить в разделе «Заказы».</div>
 <nav class="bottom-nav" id="bottomNav" aria-label="Основная навигация">
  <button data-nav="catalog" class="active"><span>⌂</span>Магазин</button>
  <button data-nav="cases"><span>▣</span>Кейсы</button>
@@ -813,9 +826,9 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
 const tg=window.Telegram?.WebApp;tg?.ready();tg?.expand();const initData=tg?.initData||"";
 const STORE_MODE="digital";const headers={"Content-Type":"application/json","X-Telegram-Init-Data":initData,"X-Store-Mode":STORE_MODE};const $=id=>document.getElementById(id);
 let products=[],cart=new Map(),category="Все",query="";
-const icons=[["chatgpt","✦"],["netflix","▶"],["spotify","♫"],["steam","◆"]];
-function iconFor(p){const s=(p.title+" "+p.description).toLowerCase();return icons.find(([k])=>s.includes(k))?.[1]||"◇"}
-function categoryFor(p){const s=(p.title+" "+p.description).toLowerCase();if(s.includes("chatgpt")||s.includes("подпис"))return "Подписки";if(s.includes("netflix")||s.includes("spotify"))return "Развлечения";if(s.includes("steam")||s.includes("ключ"))return "Игры";return "Другое"}
+const icons=[["chatgpt","✦"],["нейросет","✦"],["netflix","▶"],["spotify","♫"],["youtube","▶"],["steam","◆"],["telegram","✈"],["discord","◈"],["vpn","⌁"],["ключ","▣"],["подароч","🎁"]];
+function iconFor(p){const s=(p.title+" "+(p.description||"")).toLowerCase();return icons.find(([k])=>s.includes(k))?.[1]||"◇"}
+function categoryFor(p){const s=(p.title+" "+(p.description||"")).toLowerCase();if(/chatgpt|нейросет|подпис|ai\b/.test(s))return "Подписки";if(/netflix|spotify|youtube|кино|музык/.test(s))return "Развлечения";if(/steam|ключ|игр|game/.test(s))return "Игры";if(/vpn|proxy|прокси/.test(s))return "Сервисы";if(/telegram|discord/.test(s))return "Аккаунты и мессенджеры";return "Другое"}
 function toast(m){$("toast").textContent=m;$("toast").style.display="block";setTimeout(()=>$("toast").style.display="none",3200)}
 function esc(v){return String(v).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
 function money(n,c){return (Number(n)/100).toFixed(2)+" "+c}
