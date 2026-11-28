@@ -1954,6 +1954,7 @@ async def get_inventory(request):
             "item_name": row["item_name"], "rarity": row["rarity"],
             "image_url": row["image_url"],
             "value_minor": market_minor or row["value_minor"],
+            "demo_value_minor": cs2_virtual_value(row["rarity"]),
             "market_price_minor": market_minor,
             "market_price_stale": bool(market_minor and refresh_due),
             "sell_value_minor": ((market_minor or int(row["value_minor"] or 0)) * 90 // 100),
@@ -2582,6 +2583,7 @@ async def get_cs2_skins(request):
             is_stale = True
         if is_stale:
             stale.append(source)
+        item["demo_value_minor"] = cs2_virtual_value(item.get("rarity"))
         enriched.append(item)
 
     # Warm the visible page in one batch so unpriced targets become selectable
@@ -2718,6 +2720,7 @@ async def get_demo_claim_status(request):
 
 
 async def suggest_upgrade_target(request):
+    """Suggest a virtual target using the same rarity-based values as demo upgrades."""
     user = verify_telegram_user(request)
     try:
         data = await request.json()
@@ -2728,145 +2731,46 @@ async def suggest_upgrade_target(request):
     except (ValueError, TypeError, json.JSONDecodeError):
         raise web.HTTPBadRequest(text="Передайте корректный режим и значение")
     if item_type != "skin":
-        raise web.HTTPBadRequest(text="Автоподбор по X и процентам доступен для скинов")
+        raise web.HTTPBadRequest(text="Демо-подбор доступен для скинов")
     if mode not in {"multiplier", "chance"}:
         raise web.HTTPBadRequest(text="Неизвестный режим подбора")
     if mode == "multiplier" and not 1.01 <= raw_value <= 500:
         raise web.HTTPBadRequest(text="Множитель должен быть от 1.01x до 500x")
     if mode == "chance" and not 0.1 <= raw_value < 75:
         raise web.HTTPBadRequest(text="Шанс должен быть от 0.1% до 75%")
-    catalog = await load_cs2_catalog("skins")
+
     async with db.acquire() as conn:
         source = await conn.fetchrow("""
-            SELECT id, item_type, item_name, value_minor, market_hash_name
-            FROM user_inventory
+            SELECT id, item_name, rarity FROM user_inventory
             WHERE id=$1 AND user_id=$2 AND item_type='skin' AND consumed_at IS NULL
-            FOR SHARE
         """, source_id, user["id"])
-        if not source:
-            raise web.HTTPNotFound(text="Исходный скин не найден в инвентаре")
-        # Older case drops and inventory rows may predate market_hash_name.
-        # Resolve them against the canonical CS2 catalog using the exact item label,
-        # then persist the match additively so the user does not need to re-open a case.
-        source_market_name = source["market_hash_name"]
-        if not source_market_name:
-            source_label = str(source["item_name"] or "").strip().casefold()
-            # Legacy inventory rows can contain the base skin label while the
-            # canonical catalog stores wear-specific market hash names.
-            def normalize_skin_label(value):
-                label = str(value or "").strip().casefold()
-                label = label.replace("stattrak™ ", "").replace("stattrak ", "")
-                label = label.replace("souvenir ", "")
-                if label.endswith(")") and " (" in label:
-                    label = label.rsplit(" (", 1)[0].strip()
-                return " ".join(label.split())
-            normalized_source = normalize_skin_label(source_label)
-            matches = [
-                x for x in catalog
-                if normalize_skin_label(x.get("name")) == normalized_source
-                or normalize_skin_label(x.get("base_name")) == normalized_source
-                or normalize_skin_label(x.get("market_hash_name")) == normalized_source
-            ]
-            if matches:
-                exact = [x for x in matches if str(x.get("name") or "").strip().casefold() == source_label]
-                candidates = exact or matches
-                candidate_names = [x.get("market_hash_name") for x in candidates if x.get("market_hash_name")]
-                cached_match = await conn.fetchval("""
-                    SELECT market_hash_name FROM cs2_steam_prices
-                    WHERE market_hash_name = ANY($1::text[]) AND price_source <> 'steam'
-                    ORDER BY fetched_at DESC LIMIT 1
-                """, candidate_names) if candidate_names else None
-                source_market_name = cached_match or (candidate_names[0] if candidate_names else None)
-                if source_market_name:
-                    await conn.execute(
-                        "UPDATE user_inventory SET market_hash_name=$1 WHERE id=$2 AND user_id=$3 AND market_hash_name IS NULL",
-                        source_market_name, source_id, user["id"]
-                    )
-        source_price = await conn.fetchrow("""
-            SELECT lowest_price, fetched_at FROM cs2_steam_prices
-            WHERE market_hash_name=$1 AND price_source <> 'steam'
-        """, source_market_name) if source_market_name else None
-        fresh_source = bool(source_price and
-            (datetime.now(timezone.utc)-source_price["fetched_at"]).total_seconds() <= CS2_PRICE_USABLE_TTL_SECONDS)
-        source_value = steam_price_to_minor(source_price["lowest_price"]) if fresh_source else None
-        if source_value and (datetime.now(timezone.utc)-source_price["fetched_at"]).total_seconds() > CS2_PRICE_REFRESH_TTL_SECONDS:
-            queue_cs2_price_refresh([{"market_hash_name": source_market_name}])
-        if not source_value:
-            if not source_market_name:
-                raise web.HTTPBadRequest(text="Не удалось однозначно сопоставить этот предмет с каталогом CS2. Выберите другой скин.")
-            # OpenSkin is the primary public price source and does not require API Skins credentials.
-            # API Skins remains an optional fallback inside the price worker.
-            # Fetch the source quote and a useful target sample in the SAME
-            # marketplace batch. Previously these were requested sequentially,
-            # costing users two complete API round trips before an X2 target appeared.
-            provisional_source = int(source["value_minor"] or 0)
-            provisional_desired = (
-                provisional_source * raw_value if mode == "multiplier"
-                else provisional_source * 75.0 / raw_value
-            ) if provisional_source > 0 else 0
-            ranked_targets = sorted(
-                (x for x in catalog if x.get("market_hash_name") and x.get("market_hash_name") != source_market_name),
-                key=lambda x: abs(cs2_virtual_value({"name": x.get("rarity", "")}) - provisional_desired) / max(provisional_desired, 1)
-            ) if provisional_desired else []
-            queue_cs2_price_refresh(
-                [{"market_hash_name": source_market_name}] +
-                [{"market_hash_name": x["market_hash_name"]} for x in ranked_targets[:499]]
-            )
-            return web.json_response({
-                "pending": True,
-                "stage": "source_and_target_prices",
-                "message": "Одновременно получаем цену ставки и подходящих целей."
-            }, status=202)
-        desired = source_value * raw_value if mode == "multiplier" else source_value * 75.0 / raw_value
-        names = [x.get("market_hash_name") for x in catalog if x.get("market_hash_name")]
-        rows = await conn.fetch("""
-            SELECT market_hash_name, lowest_price, fetched_at
-            FROM cs2_steam_prices
-            WHERE market_hash_name = ANY($1::text[])
-              AND price_source <> 'steam'
-        """, names)
-    prices = {}
-    stale_names = set()
-    now = datetime.now(timezone.utc)
-    for row in rows:
-        minor = steam_price_to_minor(row["lowest_price"])
-        fresh = (now-row["fetched_at"]).total_seconds() <= CS2_PRICE_USABLE_TTL_SECONDS
-        if fresh and minor and 200 <= minor <= 10000000 and minor > source_value:
-            prices[row["market_hash_name"]] = minor
-        elif not fresh:
-            stale_names.add(row["market_hash_name"])
-    if stale_names:
-        queue_cs2_price_refresh([{"market_hash_name": name} for name in list(stale_names)[:100]])
-    candidates = [x for x in catalog if x.get("market_hash_name") in prices]
-    if not candidates:
-        # Continue with the keyless OpenSkin queue; API Skins is only an optional fallback.
-        # Queue a useful sample around the requested price instead of the first
-        # eight alphabetic entries; one batch can contain up to 100 names.
-        ranked = sorted(
-            (x for x in catalog if x.get("market_hash_name")),
-            key=lambda x: abs(cs2_virtual_value({"name": x.get("rarity", "")}) - desired) / max(desired, 1)
-        )
-        queue_cs2_price_refresh(ranked[:500])
-        return web.json_response({
-            "pending": True,
-            "stage": "target_prices",
-            "message": "Подбираем предметы по актуальным ценам. Подождите несколько секунд."
-        }, status=202)
-    candidates.sort(key=lambda x: abs(prices[x["market_hash_name"]]-desired)/max(desired,1))
-    chosen = dict(candidates[0])
-    chosen["market_price_minor"] = prices[chosen["market_hash_name"]]
-    chosen["market_price_stale"] = any(
-        row["market_hash_name"] == chosen["market_hash_name"]
-        and (now - row["fetched_at"]).total_seconds() > CS2_PRICE_REFRESH_TTL_SECONDS
-        for row in rows
+    if not source:
+        raise web.HTTPNotFound(text="Исходный скин не найден в инвентаре")
+
+    source_value = cs2_virtual_value(source["rarity"])
+    desired = (
+        source_value * raw_value if mode == "multiplier"
+        else source_value * 75.0 / raw_value
     )
-    chosen["value_minor"] = chosen["market_price_minor"]
-    chosen["suggested_multiplier"] = round(chosen["market_price_minor"]/source_value, 2)
-    chosen["suggested_chance_percent"] = round(source_value/chosen["market_price_minor"]*75, 2)
-    return web.json_response({"item": chosen, "source_value_minor": source_value,
+    catalog = await load_cs2_catalog("skins")
+    candidates = []
+    for item in catalog:
+        value = cs2_virtual_value(item.get("rarity"))
+        if value > source_value:
+            candidate = dict(item)
+            candidate["demo_value_minor"] = value
+            candidate["value_minor"] = value
+            candidates.append(candidate)
+    if not candidates:
+        raise web.HTTPConflict(text="В каталоге пока нет целей дороже выбранного предмета")
+    chosen = min(candidates, key=lambda x: abs(x["demo_value_minor"] - desired))
+    chosen["suggested_multiplier"] = round(chosen["demo_value_minor"] / source_value, 2)
+    chosen["suggested_chance_percent"] = round(source_value / chosen["demo_value_minor"] * 75, 2)
+    return web.json_response({
+        "item": chosen, "source_value_minor": source_value,
         "desired_target_minor": round(desired), "mode": mode, "value": raw_value,
-        "fresh_price_count": len(prices), "preview_only": True,
-        "demo_only": False})
+        "preview_only": True, "demo_only": True,
+    })
 
 
 async def create_upgrade_attempt(request):
@@ -2895,8 +2799,8 @@ async def create_upgrade_attempt(request):
             """, source_id, user["id"], item_type)
             if not source:
                 raise web.HTTPNotFound(text="Предмет уже использован или не найден")
-            source_value = int(source["value_minor"] or 0)
-            target_value = int(target.get("value_minor") or 0)
+            source_value = cs2_virtual_value(source["rarity"])
+            target_value = cs2_virtual_value(target.get("rarity"))
             if source_value <= 0 or target_value <= 0:
                 raise web.HTTPConflict(text="Не удалось рассчитать виртуальную стоимость предметов")
             if target_value <= source_value:
