@@ -706,7 +706,7 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
  <div class="section"><h2>Личный кабинет</h2><span class="count">NEXORA</span></div>
  <div class="wallet-card"><div><small>Денежный баланс</small><strong id="walletBalance">0,00 ₽</strong></div><span>₽ RUB</span></div>
  <div class="wallet-topup-panel">
-  <button type="button" class="goldbtn wallet-topup-button" id="walletTopupBtn">＋ Пополнить баланс</button>
+  <button type="button" class="goldbtn wallet-topup-button" id="walletTopupBtn" disabled>Пополнение скоро</button>
   <div class="wallet-topup-caption">Приём платежей RollyPay подключается отдельно. Не пополняйте баланс до появления подтверждённой платёжной формы.</div>
  </div>
  <div id="walletTopupModal" class="wallet-topup-modal" hidden>
@@ -1287,19 +1287,7 @@ async function doUpgrade(){
 }
 function openWalletTopup(){const modal=$("walletTopupModal");if(modal)modal.hidden=false}
 function closeWalletTopup(){const modal=$("walletTopupModal");if(modal)modal.hidden=true}
-async function submitWalletTopup(){
- const raw=String($("walletTopupCustom")?.value||"").trim().replace(",",".");
- const amount=Number(raw);
- if(!Number.isFinite(amount)||amount<10||amount>100000||Math.round(amount*100)!==amount*100){toast("Укажи сумму от 10 до 100 000 ₽");return}
- const button=$("walletTopupPay");button.disabled=true;button.textContent="Создаём платёж…";
- try{
-  const result=await api("/api/wallet/topups",{method:"POST",body:JSON.stringify({amount_minor:Math.round(amount*100)})});
-  if(!result.payment_url)throw new Error("Платёжная ссылка не получена");
-  closeWalletTopup();
-  if(tg?.openLink)tg.openLink(result.payment_url);else window.location.assign(result.payment_url);
- }catch(e){toast(e.message)}
- finally{button.disabled=false;button.textContent="Перейти к оплате"}
-}
+async function submitWalletTopup(){toast("Приём платежей RollyPay ещё не подключён. Пополнение временно недоступно.");}
 async function loadProfile(){try{const [d,w,cash]=await Promise.all([api("/api/profile"),api("/api/wallet"),api("/api/wallet/cash")]);const steam=d.steam||{};$("steamAccountStatus").textContent=steam.connected?("Подключён · SteamID64: "+steam.steam_id64):"Не подключён";$("steamConnect").textContent=steam.connected?"Перепривязать Steam":"Войти через Steam";$("steamConnect").onclick=async()=>{const b=$("steamConnect");b.disabled=true;b.textContent="Готовим вход…";try{const auth=await api("/api/steam/connect",{method:"POST"});if(!auth.auth_url)throw new Error("Не получена ссылка Steam");if(tg?.openLink)tg.openLink(auth.auth_url);else window.location.assign(auth.auth_url);}catch(e){toast(e.message)}finally{b.disabled=false;b.textContent=steam.connected?"Перепривязать Steam":"Войти через Steam"}};$("walletBalance").textContent=money(cash.balance_minor||0,"₽");$("profileStats").innerHTML='<div class="profile-stat"><strong>'+Number(d.points||0)+'</strong><small>Бонусных баллов</small></div><div class="profile-stat"><strong>'+Number(d.orders_count||0)+'</strong><small>Всего заказов</small></div><div class="profile-stat"><strong>'+Number(d.paid_orders_count||0)+'</strong><small>Оплачено</small></div><div class="profile-stat"><strong>'+Number(d.referrals_count||0)+'</strong><small>Приглашено друзей</small></div>';$("myReferralCode").textContent=d.referral_code;$("copyReferralCode").onclick=async()=>{try{await navigator.clipboard.writeText(d.referral_code);toast("Код скопирован")}catch(e){toast("Ваш код: "+d.referral_code)}};$("applyReferralCode").onclick=async()=>{try{const code=$("referralInput").value.trim();const r=await api("/api/referrals/apply",{method:"POST",body:JSON.stringify({code})});toast(r.message);$("referralInput").value="";loadProfile()}catch(e){toast(e.message)}};$("loyaltyHistory").innerHTML=(d.ledger||[]).map(x=>'<div class="order"><strong>'+(x.points_delta>0?"+":"")+x.points_delta+' баллов</strong><div>'+esc(x.reason==="purchase_reward"?"Покупка":x.reason==="referral_reward"?"Реферальный бонус":x.reason)+'</div><small>'+new Date(x.created_at).toLocaleString("ru-RU")+'</small></div>').join("")||'<div class="empty">Начислений пока нет.</div>';
 const drops=d.case_drops||[];
 $("caseDropHistory").innerHTML=drops.length?'<div class="case-drop-grid">'+drops.map(x=>'<article class="case-drop-card">'+(x.image_url?'<img src="'+esc(x.image_url)+'" alt="'+esc(x.item_name)+'" loading="lazy">':'<div class="case-drop-placeholder">CS2</div>')+'<div class="case-drop-info"><strong>'+esc(x.item_name)+'</strong><small>'+esc(x.rarity)+' · '+esc(x.case_title)+'</small><b>'+(x.value_minor?money(x.value_minor,"₽"):"Цена уточняется")+'</b><time>'+new Date(x.created_at).toLocaleString("ru-RU")+'</time></div><span class="demo-pill">АРХИВ</span></article>').join("")+'</div>':'<div class="empty">История старых виртуальных предметов пока пуста.</div>';
