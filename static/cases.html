@@ -770,6 +770,137 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
 /* Steam identity card */
 .steam-connect-card{margin:14px 0 18px;padding:16px;border:1px solid rgba(112,151,202,.3);border-radius:18px;background:linear-gradient(145deg,rgba(24,43,66,.94),rgba(17,23,33,.98));box-shadow:0 12px 30px rgba(0,0,0,.18)}.steam-connect-head{display:flex;align-items:center;gap:12px}.steam-logo{width:42px;height:42px;display:grid;place-items:center;flex:0 0 42px;border-radius:13px;background:linear-gradient(145deg,#2c5a85,#18314e);color:#e8f3ff;font-size:23px;font-weight:900}.steam-connect-copy{display:flex;flex-direction:column;gap:4px;min-width:0;flex:1}.steam-connect-copy strong{font-size:15px}.steam-connect-copy small,.steam-connect-foot{color:#9ba9bb;font-size:11px}.steam-status-dot{width:9px;height:9px;border-radius:50%;background:#7b8795;box-shadow:0 0 0 4px rgba(123,135,149,.12)}.steam-connect-card.is-connected .steam-status-dot{background:#45d49a;box-shadow:0 0 0 4px rgba(69,212,154,.13)}.steam-connect-detail{margin:13px 0;color:#c2ccda;font-size:12px;line-height:1.5;overflow-wrap:anywhere}.steam-connect-button{width:100%;min-height:46px;border:1px solid #4779a8;border-radius:12px;background:linear-gradient(135deg,#285783,#183b60);color:#fff;font-weight:800;font-size:14px}.steam-connect-button:disabled{opacity:.6}.steam-connect-card.is-connected .steam-connect-button{border-color:rgba(69,212,154,.35);background:rgba(35,106,79,.2);color:#9ce7c7}.steam-connect-foot{margin-top:10px;line-height:1.45}
  .case-open-controls{display:grid;gap:10px;margin:18px 0 4px;padding:16px;border:1px solid #6b562c;border-radius:16px;background:#14120e}.case-open-count-label{font-size:11px;color:#d8c99e;font-weight:800}.case-open-count{width:100%;padding:12px;border-radius:10px;border:1px solid #6b562c;background:#0d0d0d;color:#f7f3e9}.case-open-buttons{display:grid;grid-template-columns:1fr 1fr;gap:9px}.case-open-buttons button{min-height:44px}.case-open-controls .muted{margin:0;line-height:1.45;text-align:center;font-size:10px}
+
+
+/* ShirpDrop premium pass — responsive polish, hierarchy and tactile feedback */
+:root{
+ --sd-gold:#e5c477;--sd-gold-bright:#ffe7a5;--sd-ink:#0b0e13;
+ --sd-panel:#171b23;--sd-line:#343b49;--sd-muted:#9ba4b2;
+}
+html{scroll-behavior:smooth;scroll-padding-top:18px}
+body{
+ background:
+  radial-gradient(ellipse at 50% -18%,#5a4827 0,transparent 37%),
+  radial-gradient(ellipse at 100% 42%,#20263855 0,transparent 36%),
+  linear-gradient(180deg,#0d1016 0%,#090b10 65%,#0b0d12 100%);
+}
+main{max-width:920px;padding-left:clamp(13px,3vw,24px);padding-right:clamp(13px,3vw,24px)}
+.top{
+ position:sticky;top:0;z-index:10;padding:12px 0;margin:0 0 18px;
+ background:linear-gradient(180deg,#0b0d12f5,#0b0d12d9);
+ backdrop-filter:blur(18px);border-bottom:1px solid #ffffff0b;
+}
+.brand{font-size:20px;letter-spacing:1.8px;text-shadow:0 3px 22px #e5c47720}
+.brand span{color:var(--sd-gold)}
+.pill{border-color:#806a3d;background:linear-gradient(120deg,#302719,#171710);box-shadow:inset 0 1px #ffffff12}
+.ux-home{grid-template-columns:1.2fr .8fr;gap:12px;margin-bottom:22px}
+.ux-welcome{
+ min-height:170px;display:flex;flex-direction:column;justify-content:center;
+ border-color:#6e5933;border-radius:22px;padding:22px;
+ background:
+  radial-gradient(circle at 88% 18%,#e5c47720,transparent 32%),
+  linear-gradient(125deg,#302719 0%,#1b2029 58%,#11151c 100%);
+ box-shadow:0 18px 45px #0006,inset 0 1px #ffffff14;
+ position:relative;overflow:hidden;
+}
+.ux-welcome:after{content:"SD";position:absolute;right:13px;bottom:-27px;font-size:104px;line-height:1;font-weight:1000;letter-spacing:-12px;color:#e5c4770b;pointer-events:none}
+.ux-welcome strong{font-size:clamp(18px,3vw,24px);letter-spacing:-.4px;position:relative;z-index:1}
+.ux-welcome p{font-size:12px;max-width:360px;position:relative;z-index:1}
+.ux-shortcuts{border-color:#343b49;border-radius:22px;background:linear-gradient(145deg,#1c222c,#11151b);box-shadow:0 18px 45px #0005}
+.ux-shortcut{border-color:#3b4350;background:linear-gradient(145deg,#252b36,#171c24);border-radius:13px;transition:transform .18s,border-color .18s,background .18s}
+.ux-shortcut span{color:var(--sd-gold-bright);text-shadow:0 0 16px #e5c47744}
+.ux-shortcut:active,.bottom-nav button:active,.case-card:active{transform:scale(.975)}
+.section{margin-top:22px}
+.section h2{letter-spacing:-.35px}
+.case-catalog-grid{gap:14px}
+.case-card{
+ border-radius:19px;border-color:#343c49;
+ background:linear-gradient(155deg,#222936 0%,#151a22 72%,#10141a 100%);
+ box-shadow:0 10px 26px #0003,inset 0 1px #ffffff0a;
+}
+.case-card:hover{border-color:#b99752;box-shadow:0 18px 38px #0008,0 0 0 1px #e5c47718}
+.case-card-art{
+ height:154px;
+ background:
+  radial-gradient(ellipse at 50% 70%,#806334 0,#34313a 38%,#171c25 78%);
+}
+.case-card-info{padding:14px}
+.case-card-info>strong{font-size:14px;letter-spacing:-.15px}
+.case-card-kicker{font-size:9px;color:#d4bd86}
+.case-card-bottom{border-color:#343c49}
+.case-card-bottom b{font-size:13px;color:var(--sd-gold-bright)}
+.case-detail-page{animation:casePageIn .3s cubic-bezier(.2,.8,.2,1) both}
+.case-back{border-color:#4b5360;background:#1a2029;transition:background .18s,border-color .18s}
+.case-back:hover{background:#252d39;border-color:var(--sd-gold)}
+#caseStage{
+ border-radius:24px;border-color:#8a7040;
+ background:
+  radial-gradient(ellipse at 50% 0%,#6b512b 0,#292b32 43%,#10151d 100%);
+ box-shadow:0 22px 60px #0008,inset 0 1px #ffffff14;
+}
+#caseStage .case-reel{border-radius:17px}
+#caseStage .reel-card{background:linear-gradient(145deg,#303744,#171c25);border-color:#535b69}
+#caseItems .case-item{
+ border-radius:16px;box-shadow:0 8px 22px #0003,inset 0 1px #ffffff08;
+ transition:transform .18s,border-color .18s;
+}
+#caseItems .case-item:hover{transform:translateY(-2px);border-color:#9c804b}
+.goldbtn,.buy,.hero-cta,#caseStage #openCase{
+ box-shadow:0 7px 22px #d8b45a24,inset 0 1px #fff8;
+ transition:transform .16s,filter .16s,box-shadow .16s;
+}
+.goldbtn:hover,.buy:hover,.hero-cta:hover,#caseStage #openCase:hover{filter:brightness(1.08);box-shadow:0 10px 28px #d8b45a38,inset 0 1px #fff9}
+.goldbtn:active,.buy:active,.hero-cta:active,#caseStage #openCase:active{transform:translateY(1px) scale(.99)}
+button:disabled{cursor:not-allowed!important;filter:saturate(.55)}
+#upgradeView .upgrade-wheel-panel{
+ border-radius:23px;border-color:#75603a;
+ box-shadow:0 22px 55px #0008,inset 0 1px #ffffff12;
+}
+#upgradeView .upgrade-duel-card{
+ border-radius:16px;box-shadow:inset 0 1px #ffffff0b;
+}
+#upgradeView .upgrade-wheel{box-shadow:0 0 0 5px #292d35,0 0 48px #e4bd6440}
+#upgradeView .upgrade-target-tools,#upgradeView .upgrade-panel{border-radius:18px}
+#profileView .steam-connect-card,#inventoryView .inventory-item,#ordersView .purchase-table{
+ box-shadow:0 12px 32px #0005,inset 0 1px #ffffff08;
+}
+.bottom-nav{
+ background:#0b0e13ed;border-top-color:#343b49;
+ box-shadow:0 -12px 34px #0005;
+ padding-top:10px;
+}
+.bottom-nav button{border-radius:13px;transition:background .16s,color .16s,transform .16s}
+.bottom-nav button.active{
+ color:#ffe7a5;
+ background:linear-gradient(180deg,#42351f,#25231e);
+ box-shadow:inset 0 1px #ffffff18,0 4px 16px #0004;
+}
+.toast{
+ border-color:#8a7040;background:linear-gradient(145deg,#2c261a,#171b23);
+ box-shadow:0 14px 40px #0009;backdrop-filter:blur(16px);
+}
+.search,.case-catalog-toolbar select{
+ border-radius:14px;background:#111720;border-color:#343d4a;
+}
+.search:focus,.case-catalog-toolbar select:focus{border-color:#c5a15b;box-shadow:0 0 0 3px #e5c47718}
+@media(max-width:600px){
+ main{padding-top:10px}
+ .top{margin-bottom:13px}
+ .ux-home{grid-template-columns:1fr}
+ .ux-welcome{min-height:132px;padding:18px}
+ .ux-shortcuts{grid-template-columns:repeat(3,minmax(0,1fr));padding:10px}
+ .ux-shortcut{padding:10px 5px;font-size:10px}
+ .case-catalog-grid{gap:9px}
+ .case-card-art{height:112px}
+ .case-card-info{padding:10px}
+ .case-card-info>strong{font-size:12px}
+ #caseStage{border-radius:19px}
+}
+@media(prefers-reduced-motion:reduce){
+ html{scroll-behavior:auto}
+ *,*:before,*:after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
+}
+
 </style>
 </head>
 <body><main>
