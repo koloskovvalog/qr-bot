@@ -637,10 +637,51 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
 
 /* NEXORA visual category showcase */
 .showcase-head{display:flex;justify-content:space-between;align-items:end;gap:10px;margin:18px 2px 11px}.showcase-head h2{font-size:17px;margin:0}.showcase-head p{font-size:11px;color:var(--muted);margin:5px 0 0}.showcase-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-bottom:20px}.showcase-tile{position:relative;min-height:112px;overflow:hidden;border:1px solid #554629;border-radius:15px;background:#17140f;text-align:left;padding:0;color:var(--white);isolation:isolate}.showcase-tile:before{content:"";position:absolute;inset:0;z-index:-2;background-image:var(--tile-image);background-size:cover;background-position:center;opacity:.62;transition:transform .35s,opacity .35s}.showcase-tile:after{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,#090909e8,#09090970 75%),linear-gradient(0deg,#090909aa,transparent 70%)}.showcase-tile:active:before{transform:scale(1.06)}.showcase-tile strong{display:block;font-size:13px;margin:39px 12px 3px}.showcase-tile small{display:block;color:#e3d5b5;font-size:10px;margin:0 12px 11px}.showcase-tile .tile-icon{position:absolute;top:10px;left:12px;font-size:20px;color:var(--gold2);text-shadow:0 2px 12px #000}.showcase-label{font-size:9px;letter-spacing:1.2px;color:var(--gold2);font-weight:900;margin:0 2px 7px}.showcase-disclaimer{font-size:10px;color:var(--muted);line-height:1.4;margin:-10px 2px 17px}@media(max-width:360px){.showcase-grid{gap:7px}.showcase-tile{min-height:102px}.showcase-tile strong{font-size:12px}}
+
+/* NEXORA WOW PASS · editorial marketplace */
+:root{--nx-ink:#090d12;--nx-gold:#e7c77d;--nx-line:#34414a}
+body{background:radial-gradient(ellipse at 82% 0%,#3b3020 0,transparent 28%),radial-gradient(ellipse at 10% 12%,#18362f 0,transparent 34%),linear-gradient(180deg,#0b1117,#090d12 55%,#0a0e13)!important}
+main{max-width:1120px!important}
+.store-announcement{display:flex;align-items:center;gap:12px;padding:12px 15px;margin:-5px 0 17px;border:1px solid #55472d;border-radius:14px;background:linear-gradient(100deg,#262318,#151b20 62%,#1d2925);box-shadow:0 12px 34px #0003}
+.announcement-spark{display:grid;place-items:center;width:34px;height:34px;border-radius:11px;background:linear-gradient(145deg,#f3d994,#a97d32);color:#17130a;font-size:19px;box-shadow:0 4px 16px #e6bd5b30}
+.store-announcement b,.store-announcement small{display:block}.store-announcement b{font-size:10px;letter-spacing:1.6px;color:#f1d99c}.store-announcement small{font-size:9px;letter-spacing:.7px;color:#aab4bd;margin-top:3px}
+.announcement-status{margin-left:auto;border:1px solid #52634a;background:#18251d;color:#c9ef9c;border-radius:20px;padding:6px 9px;font-size:8px;font-weight:950;letter-spacing:1px}
+.ux-welcome{min-height:220px!important;padding:30px!important;border-radius:23px!important;background:radial-gradient(ellipse at 84% 18%,#d4ad5b32,transparent 35%),linear-gradient(120deg,#1d342e 0%,#18232b 53%,#282216 100%)!important;box-shadow:0 22px 55px #0005,inset 0 1px 0 #ffffff12!important}
+.ux-welcome:before{content:"";position:absolute;width:230px;height:230px;right:5%;top:50%;transform:translateY(-50%);border:1px solid #f0d48a24;border-radius:50%;box-shadow:0 0 0 24px #f0d48a09,0 0 0 50px #f0d48a06;pointer-events:none}
+.ux-welcome:after{content:"N";right:8%;bottom:-56px;font-size:220px;color:#f2d78a12;text-shadow:0 0 45px #e6bd5b18}
+.ux-welcome strong{font-size:clamp(25px,4vw,39px)!important;max-width:510px!important}
+.ux-welcome p{max-width:500px!important;font-size:13px!important}
+.store-benefits span{background:#0d1715a8;border-color:#58705a;color:#d9e7c4;padding:8px 11px}
+.ux-shortcuts{gap:9px!important}.ux-shortcut{min-height:58px!important;background:linear-gradient(145deg,#1b2b31,#111a20)!important;border-color:#344b4d!important;box-shadow:inset 0 1px 0 #ffffff0b}
+.showcase-head{margin-top:27px!important}.showcase-head h2{font-size:20px!important;letter-spacing:-.4px}
+.showcase-grid{grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:13px!important;margin-bottom:23px!important}
+.showcase-tile{min-height:154px!important;border-radius:18px!important;border-color:#3b4549!important;box-shadow:0 12px 28px #0004;transition:transform .22s,border-color .22s,box-shadow .22s!important}
+.showcase-tile:before{opacity:.72!important;filter:saturate(.88);transition:transform .45s,opacity .3s,filter .3s!important}
+.showcase-tile:after{background:linear-gradient(90deg,#090d12e8,#090d1280 75%),linear-gradient(0deg,#090d12ed,transparent 76%)!important}
+.showcase-tile:hover{transform:translateY(-4px);border-color:#b79652!important;box-shadow:0 18px 36px #0007}
+.showcase-tile:hover:before{transform:scale(1.08);opacity:.9!important;filter:saturate(1.08)}
+.showcase-tile strong{font-size:14px!important;margin:62px 14px 4px!important}
+.showcase-tile small{font-size:10px!important;margin:0 14px 13px!important;color:#e2d9c4!important}
+.showcase-tile .tile-icon{top:13px!important;left:14px!important;width:34px;height:34px;display:grid;place-items:center;border:1px solid #e4c87966;border-radius:11px;background:#0b1119a8;backdrop-filter:blur(8px)}
+.showcase-label{letter-spacing:1.7px!important;color:#d8bc78!important}
+.showcase-disclaimer{padding:10px 12px;border-left:2px solid #9b8048;background:#111920;border-radius:0 9px 9px 0}
+.store-trust-strip{justify-content:center;gap:18px!important;border-color:#35434a!important;background:linear-gradient(100deg,#111b20,#151a1d)!important;padding:15px!important}
+.store-trust-strip span{font-size:10px!important;color:#8998a0}
+.store-trust-strip b{color:#dce4df!important;font-size:11px!important}
+#products{gap:14px!important}
+.product{position:relative;overflow:hidden;border-color:#34434a!important;background:linear-gradient(155deg,#1a2930,#10171d 82%)!important;box-shadow:0 12px 30px #0003!important}
+.product:before{content:"";position:absolute;inset:0 0 auto;height:2px;background:linear-gradient(90deg,transparent,#d8b968,transparent);opacity:.65}
+.product .art{height:104px!important;border-color:#3a4b4d!important;background:radial-gradient(circle at 50% 25%,#52644a,#24352f 52%,#141d24)!important}
+.product:hover{border-color:#a88b4d!important;box-shadow:0 18px 38px #0006!important}
+.store-footer{border-color:#34454a!important;background:linear-gradient(145deg,#17252a,#10171d)!important}
+@media(max-width:700px){.showcase-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:9px!important}.showcase-tile{min-height:128px!important}.showcase-tile strong{margin-top:48px!important}.ux-welcome{min-height:190px!important;padding:21px!important}.ux-welcome:before{right:-70px}.store-announcement{padding:10px 11px}.announcement-status{font-size:7px}}
+@media(max-width:370px){.showcase-tile{min-height:116px!important}.showcase-tile strong{font-size:12px!important}.showcase-tile small{font-size:9px!important}}
+
 </style>
 </head>
 <body><main>
 <header class="top"><div class="brand">NEX<span>ORA</span></div><div class="pill">DIGITAL GOODS · STORE</div></header>
+<div class="store-announcement"><span class="announcement-spark">✦</span><div><b>NEXORA DIGITAL MARKET</b><small>ТВОЯ ЦИФРОВАЯ ПОЛКА — В ОДНОМ МЕСТЕ</small></div><span class="announcement-status">STORE</span></div>
 <div class="tabs"><button class="tab active" id="catalogTab">Каталог</button><button class="tab" id="skinsTab">CS2 Скины</button><button class="tab" id="casesTab">CS2 Кейсы</button><button class="tab" id="upgradeTab">Апгрейд</button><button class="tab" id="ordersTab">Заказы</button><button class="tab" id="inventoryTab">Инвентарь</button></div>
 <section id="catalogView">
 <div class="ux-home" id="uxHome">
