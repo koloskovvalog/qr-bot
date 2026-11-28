@@ -4852,12 +4852,7 @@ async def store_boundary_middleware(request: web.Request, handler):
         def matches(prefixes):
             return any(request.path == prefix or request.path.startswith(prefix + "/") for prefix in prefixes)
 
-        disabled_demo = (
-            "/api/live-drops", "/api/creator-cases", "/api/rewards",
-            "/api/admin/cases", "/api/admin/cs2-providers",
-        )
-        if matches(disabled_demo):
-            raise web.HTTPGone(text="Этот демонстрационный раздел ShirpDrop отключён.")
+        # Demo features remain enabled; admin handlers still enforce Telegram admin access.
         # Explicit demo-only gameplay: no cash payments or Steam item transfers.
         if request.path.startswith("/api/cases/") and request.method == "POST" and not (
             re.fullmatch(r"/api/cases/\d+/claim", request.path)
