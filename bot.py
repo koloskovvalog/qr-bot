@@ -4114,20 +4114,12 @@ async def cmd_start(message: types.Message):
             ),
         )
 
+    # Legal links are intentionally omitted for the NEXORA launch;
+    # they can be added back once the owner provides the final documents.
     buttons = [[
         InlineKeyboardButton(
             text="🛍 Открыть магазин",
             web_app=WebAppInfo(url=f"{PUBLIC_BASE_URL}/"),
-        )
-    ], [
-        InlineKeyboardButton(
-            text="📄 Пользовательское соглашение",
-            url="https://telegra.ph/POLZOVATELSKOE-SOGLASHENIE-11-27-36",
-        )
-    ], [
-        InlineKeyboardButton(
-            text="🔒 Политика конфиденциальности",
-            url="https://telegra.ph/Politika-konfidencialnosti-11-27-110",
         )
     ]]
     if is_admin(message.from_user.id):
