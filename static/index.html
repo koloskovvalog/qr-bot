@@ -949,7 +949,7 @@ function iconFor(p){const s=(p.title+" "+(p.description||"")).toLowerCase();retu
 function artworkFor(p){
  const s=(p.title+" "+(p.description||"")).toLowerCase();
  const brands=[
-  [/chatgpt|openai|нейросет|\\bai\\b/,"openai","FFFFFF","AI"],
+  [/chatgpt|openai|нейросет|\bai\b/,"openai","FFFFFF","AI"],
   [/spotify|музык/,"spotify","1ED760","MUSIC"],
   [/netflix|кино/,"netflix","E50914","VIDEO"],
   [/youtube/,"youtube","FF0033","VIDEO"],
@@ -962,16 +962,16 @@ function artworkFor(p){
   [/twitch/,"twitch","9146FF","LIVE"]
  ];
  const match=brands.find(([re])=>re.test(s));
- const custom=typeof p.image_url==="string"&&/^https?:\\/\\//i.test(p.image_url)?p.image_url:(typeof p.image==="string"&&/^https?:\\/\\//i.test(p.image)?p.image:null);
+ const custom=typeof p.image_url==="string"&&/^https?:\/\//i.test(p.image_url)?p.image_url:(typeof p.image==="string"&&/^https?:\/\//i.test(p.image)?p.image:null);
  if(custom)return '<img class="product-art-image" src="'+esc(custom)+'" alt="" loading="lazy" onerror="this.remove()">';
- if(match)return '<img class="product-brand-logo" src="https://cdn.simpleicons.org/'+match[1]+'/'+match[2]+'" alt="" loading="lazy" onerror="this.style.display=\\'none\\'"><span class="product-art-fallback">'+match[3]+'</span>';
+ if(match)return '<img class="product-brand-logo" src="https://cdn.simpleicons.org/'+match[1]+'/'+match[2]+'" alt="" loading="lazy" onerror="this.style.display=\'none\'"><span class="product-art-fallback">'+match[3]+'</span>';
  return '<span class="product-art-fallback">'+iconFor(p)+'</span>';
 }
 function categoryFor(p){const s=(p.title+" "+(p.description||"")).toLowerCase();if(/chatgpt|нейросет|подпис|ai\b/.test(s))return "Подписки";if(/netflix|spotify|youtube|кино|музык/.test(s))return "Развлечения";if(/steam|ключ|игр|game/.test(s))return "Игры";if(/vpn|proxy|прокси/.test(s))return "Сервисы";if(/telegram|discord/.test(s))return "Аккаунты и мессенджеры";return "Другое"}
 function toast(m){$("toast").textContent=m;$("toast").style.display="block";setTimeout(()=>$("toast").style.display="none",3200)}
 function esc(v){return String(v).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
 function money(n,c){return (Number(n)/100).toFixed(2)+" "+c}
-async function api(url,options={}){const r=await fetch(url,{...options,headers:{...headers,...(options.headers||{})}});let d={};const raw=await r.text();try{d=raw?JSON.parse(raw):{}}catch(_){d={message:raw.replace(/<[^>]*>/g," ").replace(/\\s+/g," ").trim()}}if(!r.ok)throw new Error(d.message||d.error||"Ошибка запроса: "+r.status);return d}
+async function api(url,options={}){const r=await fetch(url,{...options,headers:{...headers,...(options.headers||{})}});let d={};const raw=await r.text();try{d=raw?JSON.parse(raw):{}}catch(_){d={message:raw.replace(/<[^>]*>/g," ").replace(/\s+/g," ").trim()}}if(!r.ok)throw new Error(d.message||d.error||"Ошибка запроса: "+r.status);return d}
 function renderFilters(){const cats=["Все",...new Set(products.map(categoryFor))];$("filters").innerHTML=cats.map(c=>'<button class="chip '+(category===c?"active":"")+'" data-cat="'+esc(c)+'">'+esc(c)+'</button>').join("");document.querySelectorAll("[data-cat]").forEach(b=>b.onclick=()=>{category=b.dataset.cat;renderFilters();renderProducts()})}
 function renderProducts(){const list=products.filter(p=>(category==="Все"||categoryFor(p)===category)&&((p.title+" "+(p.description||"")).toLowerCase().includes(query)));$("count").textContent=list.length+" поз.";if(!list.length){$("products").innerHTML='<div class="empty">Ничего не найдено. Попробуйте изменить запрос.</div>';return}
 $("products").innerHTML=list.map(p=>'<article class="product"><div class="art product-art">'+artworkFor(p)+'<span class="art-sheen"></span></div><span class="tag">'+esc(categoryFor(p).toUpperCase())+'</span><h3>'+esc(p.title)+'</h3><div class="desc">'+esc(p.description||"Описание уточняется")+'</div><div class="bottom"><span class="price">'+money(p.price_minor,p.currency)+'</span><div class="product-actions"><button class="buy" data-add="'+p.id+'">'+(cart.has(p.id)?"В корзине · "+cart.get(p.id)+" шт.":"+ Добавить")+'</button>'+(cart.has(p.id)?'<button class="cart-remove" data-remove="'+p.id+'" aria-label="Убрать один">−</button>':"")+'</div></div></article>').join("");
