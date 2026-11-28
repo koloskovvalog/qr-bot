@@ -1406,14 +1406,13 @@ function currentUpgradeSource(){return upgradeInventory.find(x=>x.id===Number($(
 function renderUpgradeTargets(){
  const source=currentUpgradeSource(),q=$("upgradeSearch").value.toLowerCase().trim();
  const list=upgradeTargets.filter(x=>{
-  const price=Number(x.market_price_minor||0),targetValue=$("upgradeMode").value==="skin"?price:Number(x.value_minor||0);
-  const sourceValue=Number($("upgradeMode").value==="skin"?(source?.market_price_minor||0):(source?.value_minor||0));
-  const inSteamRange=price===0||(price>=200&&price<=10000000);
-  return inSteamRange&&(!source||!sourceValue||!price||targetValue>sourceValue)&&(!q||(x.name+" "+x.rarity+" "+(x.weapon||"")).toLowerCase().includes(q));
+  const targetValue=Number(x.demo_value_minor||x.value_minor||0);
+  const sourceValue=Number(source?.demo_value_minor||source?.value_minor||0);
+  return (!source||!sourceValue||!targetValue||targetValue>sourceValue)&&(!q||(x.name+" "+x.rarity+" "+(x.weapon||"")).toLowerCase().includes(q));
  });
  $("upgradeTargetCount").textContent=upgradePresetMode&&selectedUpgradeTarget?"Автоподбор · 1 цель":(upgradeTargetTotal?list.length+" из "+upgradeTargetTotal+" скинов":list.length+" на странице");
- if(!list.length){$("upgradeTargets").innerHTML='<div class="empty">'+(source?'Нет целей дороже выбранного предмета с полученной ценой Steam. Попробуй другой запрос или диапазон.':'Сначала выбери предмет из инвентаря.')+'</div>';$("doUpgrade").disabled=!selectedUpgradeTarget;return}
- $("upgradeTargets").innerHTML=list.map(x=>{const price=Number(x.market_price_minor||0),available=$("upgradeMode").value!=="skin"||(price>=200&&price<=10000000);return '<button class="upgrade-target '+(selectedUpgradeTarget?.id===x.id?'selected':'')+(!available?' unpriced':'')+'" data-target="'+esc(x.id)+'" '+(!available?'disabled aria-disabled="true"':'')+'>'+(x.image_url?'<img src="'+esc(x.image_url)+'" alt="'+esc(x.name)+'" loading="lazy" decoding="async" onerror="this.hidden=true;this.nextElementSibling.hidden=false"><div class="upgrade-image-fallback" hidden>CS2</div>':'<div class="upgrade-image-fallback">CS2</div>')+'<strong>'+esc(x.name)+'</strong><small>'+esc(x.rarity)+' · '+(available?((x.market_price_stale?"≈ ":"")+money(price,"₽")):"Цена обновляется")+'</small>'+skinMetaTags(x)+'</button>'}).join("");
+ if(!list.length){$("upgradeTargets").innerHTML='<div class="empty">'+(source?'Нет виртуальных целей дороже выбранного предмета. Выбери другой скин или сбрось поиск.':'Сначала выбери предмет из инвентаря.')+'</div>';$("doUpgrade").disabled=!selectedUpgradeTarget;return}
+ $("upgradeTargets").innerHTML=list.map(x=>{const value=Number(x.demo_value_minor||x.value_minor||0),available=value>0;return '<button class="upgrade-target '+(selectedUpgradeTarget?.id===x.id?'selected':'')+(!available?' unpriced':'')+'" data-target="'+esc(x.id)+'" '+(!available?'disabled aria-disabled="true"':'')+'>'+(x.image_url?'<img src="'+esc(x.image_url)+'" alt="'+esc(x.name)+'" loading="lazy" decoding="async" onerror="this.hidden=true;this.nextElementSibling.hidden=false"><div class="upgrade-image-fallback" hidden>CS2</div>':'<div class="upgrade-image-fallback">CS2</div>')+'<strong>'+esc(x.name)+'</strong><small>'+esc(x.rarity)+' · '+(available?("DEMO · "+money(value,"₽")):"Нет виртуальной оценки")+'</small>'+skinMetaTags(x)+'</button>'}).join("");
  document.querySelectorAll("[data-target]").forEach(b=>b.onclick=()=>{clearTimeout(upgradePricePollTimer);upgradePricePendingCount=0;upgradePricePollAttempts=0;selectedUpgradeTarget=upgradeTargets.find(x=>x.id===b.dataset.target);upgradePresetMode=null;document.querySelectorAll("[data-upgrade-mult],[data-upgrade-chance]").forEach(p=>p.classList.remove("active"));renderUpgradeTargets();renderUpgradeChance()});
  if(!source){$("doUpgrade").disabled=true;$("upgradeChance").textContent="—%";return}
 }
@@ -1423,7 +1422,7 @@ function renderUpgradeDuelCards(){
   if(!node)return;
   if(!item){node.innerHTML='<small>'+kind+'</small><div class="upgrade-duel-placeholder">'+(kind==="ВАША СТАВКА"?"Выберите предмет из инвентаря":"Выберите желаемый скин")+'</div><strong>Предмет не выбран</strong><b>— ₽</b>';return}
   const image=item.image_url?'<img src="'+esc(item.image_url)+'" alt="" loading="lazy" decoding="async" onerror="this.style.display=\'none\'">':'<div class="upgrade-duel-placeholder">CS2</div>';
-  const value=Number(item.market_price_minor||item.value_minor||0);
+  const value=Number(item.demo_value_minor||item.value_minor||0);
   node.innerHTML='<small>'+kind+'</small>'+image+'<strong>'+esc(item.item_name||item.name)+'</strong><b>'+(value?money(value,"₽"):"Цена уточняется")+'</b>';
  };
  renderCard($("upgradeSourceCard"),source,"ВАША СТАВКА");
@@ -1442,8 +1441,8 @@ function renderUpgradeChance(){
   $("doUpgrade").disabled=true;
  };
  if(!source||!selectedUpgradeTarget){setEmpty("Выбери предмет для ставки и целевой скин");return}
- const sourceValue=Number(source.market_price_minor||source.value_minor||0);
- const targetValue=Number(selectedUpgradeTarget.market_price_minor||selectedUpgradeTarget.value_minor||0);
+ const sourceValue=Number(source.demo_value_minor||source.value_minor||0);
+ const targetValue=Number(selectedUpgradeTarget.demo_value_minor||selectedUpgradeTarget.value_minor||0);
  if(!sourceValue||!targetValue){
   $("upgradeChance").textContent="Цена уточняется";$("upgradeWheelPercent").textContent="—%";
   $("upgradeWheelMultiplier").textContent="ЦЕНА УТОЧНЯЕТСЯ";
