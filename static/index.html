@@ -965,7 +965,7 @@ function artworkFor(p){
  if(match)return '<img class="product-brand-logo" src="https://cdn.simpleicons.org/'+match[1]+'/'+match[2]+'" alt="" loading="lazy" onerror="this.style.display=\'none\'"><span class="product-art-fallback">'+match[3]+'</span>';
  return '<span class="product-art-fallback">'+iconFor(p)+'</span>';
 }
-function categoryFor(p){const s=(p.title+" "+(p.description||"")).toLowerCase();if(/chatgpt|нейросет|подпис|ai\b/.test(s))return "Подписки";if(/netflix|spotify|youtube|кино|музык/.test(s))return "Развлечения";if(/steam|ключ|игр|game/.test(s))return "Игры";if(/vpn|proxy|прокси/.test(s))return "Сервисы";if(/telegram|discord/.test(s))return "Аккаунты и мессенджеры";return "Другое"}
+function categoryFor(p){if(p.category&&String(p.category).trim())return String(p.category).trim();const s=(p.title+" "+(p.description||"")).toLowerCase();if(/chatgpt|нейросет|подпис|ai\b/.test(s))return "Подписки";if(/netflix|spotify|youtube|кино|музык/.test(s))return "Развлечения";if(/steam|ключ|игр|game/.test(s))return "Игры";if(/vpn|proxy|прокси/.test(s))return "Сервисы";if(/telegram|discord/.test(s))return "Аккаунты и мессенджеры";return "Другое"}
 function toast(m){$("toast").textContent=m;$("toast").style.display="block";setTimeout(()=>$("toast").style.display="none",3200)}
 function esc(v){return String(v).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
 function money(n,c){return (Number(n)/100).toFixed(2)+" "+c}
