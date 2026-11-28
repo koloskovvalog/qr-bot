@@ -712,12 +712,25 @@ main{max-width:1120px!important}
 .demo-info em{display:inline-block;margin-top:9px;font-size:8px;font-style:normal;font-weight:950;letter-spacing:1.3px;color:#e8cf91;border:1px solid #675638;background:#3a2d1b66;border-radius:20px;padding:5px 8px}
 .demo-note{font-size:10px;line-height:1.5;color:#87939a;margin:13px 2px 0}
 @media(max-width:760px){.demo-product-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.demo-visual{height:95px}.demo-section{padding:13px}}
+
+/* NEXORA marketplace detail view */
+.product-more{display:flex;align-items:center;justify-content:space-between;width:100%;margin-top:12px;padding:10px 0 0;border:0;border-top:1px solid rgba(255,255,255,.09);background:transparent;color:var(--gold2);font-size:12px;font-weight:700;cursor:pointer}
+.product-more span{font-size:17px}
+.product-detail-modal[hidden]{display:none!important}.product-detail-modal{position:fixed;inset:0;z-index:1000;display:grid;place-items:end center;padding:16px}
+.product-detail-backdrop{position:absolute;inset:0;background:rgba(0,0,0,.76);backdrop-filter:blur(8px)}
+.product-detail-panel{position:relative;width:min(100%,520px);max-height:min(86vh,760px);overflow:auto;padding:24px;border:1px solid rgba(214,174,91,.3);border-radius:24px;background:linear-gradient(160deg,#1d1b19,#101114 68%);box-shadow:0 24px 90px rgba(0,0,0,.55)}
+.product-detail-close{position:absolute;right:14px;top:12px;width:36px;height:36px;border:1px solid rgba(255,255,255,.14);border-radius:50%;background:#252321;color:#fff;font-size:23px;cursor:pointer}
+.product-detail-art{display:grid;place-items:center;min-height:150px;margin:0 0 20px;border-radius:17px;background:radial-gradient(circle at 50% 40%,rgba(211,169,91,.2),transparent 65%),#151515;font-size:52px}
+.product-detail-panel h2{margin:10px 0;font-size:24px}.product-detail-panel p{color:var(--muted);line-height:1.6;white-space:pre-wrap}
+.product-detail-bottom{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:22px 0 12px}.product-detail-bottom strong{font-size:23px;color:var(--gold2)}
+.product-detail-note{display:block;color:var(--muted);font-size:11px;line-height:1.5}
+@media(min-width:650px){.product-detail-modal{place-items:center}.product-detail-panel{border-radius:26px}}
 </style>
 </head>
 <body><main>
 <header class="top"><div class="brand">NEX<span>ORA</span></div><div class="pill">DIGITAL GOODS · STORE</div></header>
 <div class="store-announcement"><span class="announcement-spark">✦</span><div><b>NEXORA DIGITAL MARKET</b><small>ТВОЯ ЦИФРОВАЯ ПОЛКА — В ОДНОМ МЕСТЕ</small></div><span class="announcement-status">STORE</span></div>
-<div class="tabs"><button class="tab active" id="catalogTab">Каталог</button><button class="tab" id="skinsTab">CS2 Скины</button><button class="tab" id="casesTab">CS2 Кейсы</button><button class="tab" id="upgradeTab">Апгрейд</button><button class="tab" id="ordersTab">Заказы</button><button class="tab" id="inventoryTab">Инвентарь</button></div>
+<div class="tabs" aria-label="Разделы магазина"><button class="tab active" id="catalogTab" type="button">Каталог</button><button class="tab" id="ordersTab" type="button">Мои заказы</button><button class="tab" id="profileTab" type="button">Профиль</button></div>
 <section id="catalogView">
 <div class="ux-home" id="uxHome">
  <div class="ux-welcome"><span class="store-kicker">NEXORA · DIGITAL MARKET</span><strong>Всё цифровое — в одном месте</strong><p>Выбирай нужный товар, добавляй в корзину и следи за заказом в личном кабинете. Поддержка всегда на связи.</p><div class="store-benefits"><span>✦ Удобный заказ</span><span>◷ Статус покупки</span><span>⌁ Поддержка</span></div></div>
@@ -925,18 +938,19 @@ main{max-width:1120px!important}
 </section>
 <div class="cartbar" id="cartbar" hidden><div><div class="cartmeta" id="cartCount">Корзина · 0</div><div class="muted" id="cartTotal"></div></div><div class="cart-actions"><button class="cart-clear" id="clearCart" type="button">Очистить</button><button class="goldbtn" id="checkout">Оформить заказ</button></div></div>
 <div class="notice store-note"><strong>Нужна помощь с покупкой?</strong><br>Напиши в поддержку <a href="https://t.me/FrezzyBrezzy1" target="_blank" rel="noopener">@FrezzyBrezzy1</a>. Статус оформленного заказа можно проверить в разделе «Заказы».</div>
-<footer class="store-footer"><div class="store-footer-brand">NEXORA</div><p>Цифровые товары и услуги. По вопросам заказов и работы магазина обращайтесь в поддержку.</p><div class="store-footer-links"><a href="https://telegra.ph/POLITIKA-KONFIDENCIALNOSTI-08-12-99" target="_blank" rel="noopener">Политика конфиденциальности</a><a href="https://telegra.ph/PUBLICHNAYA-OFERTA-08-12-15" target="_blank" rel="noopener">Публичная оферта</a><a href="https://t.me/FrezzyBrezzy1" target="_blank" rel="noopener">Поддержка</a></div><small>© NEXORA · Цифровой магазин</small></footer>
+<div class="product-detail-modal" id="productDetailModal" hidden role="dialog" aria-modal="true" aria-labelledby="productDetailTitle">
+ <div class="product-detail-backdrop" data-detail-close></div><div class="product-detail-panel">
+  <button type="button" class="product-detail-close" data-detail-close aria-label="Закрыть">×</button>
+  <div class="product-detail-art" id="productDetailArt"></div><span class="tag" id="productDetailCategory">ЦИФРОВОЙ ТОВАР</span>
+  <h2 id="productDetailTitle">Товар</h2><p id="productDetailDescription"></p>
+  <div class="product-detail-bottom"><strong id="productDetailPrice"></strong><button type="button" class="buy" id="productDetailAdd">Добавить в корзину</button></div>
+  <small class="product-detail-note">Перед оплатой проверь условия, срок действия и способ выдачи в описании товара или уточни их у поддержки.</small>
+ </div></div><footer class="store-footer"><div class="store-footer-brand">NEXORA</div><p>Цифровые товары и услуги. По вопросам заказов и работы магазина обращайтесь в поддержку.</p><div class="store-footer-links"><a href="https://telegra.ph/POLITIKA-KONFIDENCIALNOSTI-08-12-99" target="_blank" rel="noopener">Политика конфиденциальности</a><a href="https://telegra.ph/PUBLICHNAYA-OFERTA-08-12-15" target="_blank" rel="noopener">Публичная оферта</a><a href="https://t.me/FrezzyBrezzy1" target="_blank" rel="noopener">Поддержка</a></div><small>© NEXORA · Цифровой магазин</small></footer>
 
 <nav class="bottom-nav" id="bottomNav" aria-label="Основная навигация">
- <button data-nav="catalog" class="active"><span>⌂</span>Магазин</button>
- <button data-nav="cases"><span>▣</span>Кейсы</button>
- <button data-nav="drops"><span>◉</span>Лента</button>
- <button data-nav="upgrade"><span>✦</span>Апгрейд</button>
- <button data-nav="inventory"><span>◇</span>Инвентарь</button>
- <button data-nav="orders"><span>▤</span>Заказы</button>
- <button data-nav="profile"><span>♙</span>Профиль</button>
- <button data-nav="creator"><span>✚</span>Авторские</button>
- <button data-nav="rewards"><span>★</span>Награды</button>
+ <button type="button" data-nav="catalog" class="active"><span>⌂</span>Магазин</button>
+ <button type="button" data-nav="orders"><span>▤</span>Мои заказы</button>
+ <button type="button" data-nav="profile"><span>♙</span>Профиль</button>
 </nav>
 </main><div class="toast" id="toast"></div>
 <script>
@@ -982,10 +996,11 @@ function renderProducts(){
  $("count").textContent=list.length+" поз.";
  if($("catalogResultHint"))$("catalogResultHint").textContent=category==="♡ Избранное"?"Ваш список избранного":(list.length+" товаров в каталоге");
  if(!list.length){$("products").innerHTML='<div class="empty">'+(category==="♡ Избранное"?"Здесь пока пусто. Нажмите ♡ на карточке товара, чтобы сохранить его.":"Ничего не найдено. Попробуйте изменить запрос.")+'</div>';return}
- $("products").innerHTML=list.map(p=>'<article class="product"><div class="art product-art">'+artworkFor(p)+'<span class="art-sheen"></span></div><div class="product-head"><div><span class="tag">'+esc(categoryFor(p).toUpperCase())+'</span><h3>'+esc(p.title)+'</h3></div><button class="favorite-btn '+(favorites.has(Number(p.id))?"active":"")+'" data-favorite="'+p.id+'" aria-label="Добавить в избранное">'+(favorites.has(Number(p.id))?"♥":"♡")+'</button></div><div class="desc">'+esc(p.description||"Описание уточняется")+'</div><div class="bottom"><span class="price">'+money(p.price_minor,p.currency)+'</span><div class="product-actions"><button class="buy" data-add="'+p.id+'">'+(cart.has(p.id)?"В корзине · "+cart.get(p.id)+" шт.":"+ Добавить")+'</button>'+(cart.has(p.id)?'<button class="cart-remove" data-remove="'+p.id+'" aria-label="Убрать один">−</button>':"")+'</div></div></article>').join("");
+ $("products").innerHTML=list.map(p=>'<article class="product"><div class="art product-art">'+artworkFor(p)+'<span class="art-sheen"></span></div><div class="product-head"><div><span class="tag">'+esc(categoryFor(p).toUpperCase())+'</span><h3>'+esc(p.title)+'</h3></div><button class="favorite-btn '+(favorites.has(Number(p.id))?"active":"")+'" data-favorite="'+p.id+'" aria-label="Добавить в избранное">'+(favorites.has(Number(p.id))?"♥":"♡")+'</button></div><div class="desc">'+esc(p.description||"Описание уточняется")+'</div><div class="bottom"><span class="price">'+money(p.price_minor,p.currency)+'</span><div class="product-actions"><button class="buy" data-add="'+p.id+'">'+(cart.has(p.id)?"В корзине · "+cart.get(p.id)+" шт.":"+ Добавить")+'</button>'+(cart.has(p.id)?'<button class="cart-remove" data-remove="'+p.id+'" aria-label="Убрать один">−</button>':"")+'</div></div><button type="button" class="product-more" data-detail="'+p.id+'">Подробнее о товаре <span>→</span></button></article>').join("");
  document.querySelectorAll("[data-add]").forEach(b=>b.onclick=()=>addCart(Number(b.dataset.add)));
  document.querySelectorAll("[data-remove]").forEach(b=>b.onclick=()=>removeCartOne(Number(b.dataset.remove)));
  document.querySelectorAll("[data-favorite]").forEach(b=>b.onclick=()=>{const id=Number(b.dataset.favorite);if(favorites.has(id))favorites.delete(id);else favorites.add(id);try{localStorage.setItem("nexora_favorites",JSON.stringify([...favorites]))}catch(e){}renderProducts();toast(favorites.has(id)?"Добавлено в избранное":"Удалено из избранного")});
+ document.querySelectorAll("[data-detail]").forEach(b=>b.onclick=()=>openProductDetail(Number(b.dataset.detail)));
 }
 function addCart(id){cart.set(id,(cart.get(id)||0)+1);updateCart();renderProducts();toast("Добавлено в корзину")}
 function removeCartOne(id){const n=cart.get(id)||0;if(n<=1)cart.delete(id);else cart.set(id,n-1);updateCart();renderProducts()}
@@ -1043,6 +1058,12 @@ function initSkinCatalog(){
  $("loadMoreSkins").onclick=()=>loadSkinCatalog(skinCatalogPending>0);
 }
 
+
+let activeDetailProductId=null;
+function openProductDetail(id){const p=products.find(x=>Number(x.id)===Number(id));if(!p)return;activeDetailProductId=Number(p.id);$("productDetailArt").innerHTML=artworkFor(p);$("productDetailCategory").textContent=categoryFor(p).toUpperCase();$("productDetailTitle").textContent=p.title;$("productDetailDescription").textContent=p.description||"Описание уточняется";$("productDetailPrice").textContent=money(p.price_minor,p.currency);$("productDetailAdd").textContent=cart.has(p.id)?"Добавить ещё":"Добавить в корзину";$("productDetailModal").hidden=false}
+function closeProductDetail(){$("productDetailModal").hidden=true;activeDetailProductId=null}
+document.querySelectorAll("[data-detail-close]").forEach(el=>el.addEventListener("click",closeProductDetail));
+$("productDetailAdd").onclick=()=>{if(activeDetailProductId!==null){addCart(activeDetailProductId);$("productDetailAdd").textContent="Добавлено ✓"}};
 function orderStatusLabel(status){return ({created:"Создан",pending:"Ожидает оплаты",pending_payment:"Ожидает оплаты",invoice_sent:"Счёт отправлен",paid:"Оплачен",delivered:"Выдан",cancelled:"Отменён",refunded:"Возвращён"})[status]||status}
 async function showOrders(){try{const d=await api("/api/orders");if(!d.items.length){$("orders").innerHTML='<div class="empty">Заказов пока нет.</div>';return}$("orders").innerHTML=d.items.map(o=>'<article class="purchase-row"><div class="purchase-product"><span class="purchase-icon">✦</span><div><strong>'+esc(o.product_title)+'</strong><small>Заказ #'+o.id+'</small></div></div><strong class="purchase-amount">'+money(o.amount_minor,o.currency)+'</strong><span class="purchase-status status-'+esc(o.status)+'">'+esc(orderStatusLabel(o.status))+'</span><div class="purchase-date">'+new Date(o.created_at).toLocaleDateString("ru-RU")+'</div></article>').join("")}catch(e){$("orders").innerHTML='<div class="empty">Не удалось загрузить заказы. Откройте Mini App из Telegram.</div>'}}
 let casesData=[];
@@ -1431,7 +1452,7 @@ function openWalletTopup(){const modal=$("walletTopupModal");if(modal)modal.hidd
 function closeWalletTopup(){const modal=$("walletTopupModal");if(modal)modal.hidden=true}
 async function submitWalletTopup(){toast("Приём платежей RollyPay ещё не подключён. Пополнение временно недоступно.");}
 async function loadProfile(){try{const [d,w,cash]=await Promise.all([api("/api/profile"),api("/api/wallet"),api("/api/wallet/cash")]);$("walletBalance").textContent=money(cash.balance_minor||0,"₽");$("profileStats").innerHTML='<div class="profile-stat"><strong>'+Number(d.points||0)+'</strong><small>Бонусных баллов</small></div><div class="profile-stat"><strong>'+Number(d.orders_count||0)+'</strong><small>Всего заказов</small></div><div class="profile-stat"><strong>'+Number(d.paid_orders_count||0)+'</strong><small>Оплачено</small></div><div class="profile-stat"><strong>'+Number(d.referrals_count||0)+'</strong><small>Приглашено друзей</small></div>';$("myReferralCode").textContent=d.referral_code;$("copyReferralCode").onclick=async()=>{try{await navigator.clipboard.writeText(d.referral_code);toast("Код скопирован")}catch(e){toast("Ваш код: "+d.referral_code)}};$("applyReferralCode").onclick=async()=>{try{const code=$("referralInput").value.trim();const r=await api("/api/referrals/apply",{method:"POST",body:JSON.stringify({code})});toast(r.message);$("referralInput").value="";loadProfile()}catch(e){toast(e.message)}};$("loyaltyHistory").innerHTML=(d.ledger||[]).map(x=>'<div class="order"><strong>'+(x.points_delta>0?"+":"")+x.points_delta+' баллов</strong><div>'+esc(x.reason==="purchase_reward"?"Покупка":x.reason==="referral_reward"?"Реферальный бонус":x.reason)+'</div><small>'+new Date(x.created_at).toLocaleString("ru-RU")+'</small></div>').join("")||'<div class="empty">Начислений пока нет.</div>';
-}catch(e){$("profileStats").innerHTML='<div class="empty">'+esc(e.message)+'</div>';if($("caseDropHistory"))$("caseDropHistory").innerHTML='<div class="empty">Не удалось загрузить историю кейсов.</div>'}}
+}catch(e){$("profileStats").innerHTML='<div class="empty">'+esc(e.message)+'</div>';}}
 
 let liveDropsLoadedAt=0,liveDropsBusy=false;
 function liveDropTime(value){
@@ -1460,14 +1481,28 @@ async function loadLiveDrops(force=false){
  finally{liveDropsBusy=false}
 }
 
-function switchTab(t){$("profileView").hidden=t!=="profile";$("catalogView").hidden=t!=="catalog";$("dropsView").hidden=t!=="drops";$("skinsView").hidden=t!=="skins";$("ordersView").hidden=t!=="orders";$("casesView").hidden=t!=="cases";$("inventoryView").hidden=t!=="inventory";$("upgradeView").hidden=t!=="upgrade";["catalog","skins","cases","drops","upgrade","orders","inventory","profile"].forEach(x=>{if($(x+"Tab"))$(x+"Tab").classList.toggle("active",t===x)});document.querySelectorAll("[data-nav]").forEach(b=>b.classList.toggle("active",b.dataset.nav===t));$("cartbar").hidden=t!=="catalog"||cart.size===0;if(t==="orders")showOrders();if(t==="drops")loadLiveDrops(true);if(t==="skins")loadSkinCatalog(true);if(t==="profile")loadProfile();if(t==="cases")loadCases();if(t==="inventory")showInventory();if(t==="upgrade")loadUpgradeView();window.scrollTo({top:0,behavior:"smooth"})}
-document.querySelectorAll("[data-showcase]").forEach(b=>b.onclick=()=>{category=b.dataset.showcase;query="";$("search").value="";renderFilters();renderProducts();$("products").scrollIntoView({behavior:"smooth",block:"start"});});
-$("catalogTab").onclick=()=>switchTab("catalog");$("skinsTab").onclick=()=>switchTab("skins");$("casesTab").onclick=()=>switchTab("cases");$("ordersTab").onclick=()=>switchTab("orders");$("inventoryTab").onclick=()=>switchTab("inventory");$("upgradeTab").onclick=()=>switchTab("upgrade");$("doUpgrade").onclick=doUpgrade;initSkinCatalog();$("search").oninput=e=>{query=e.target.value.toLowerCase().trim();renderProducts()};if($("catalogSort"))$("catalogSort").onchange=e=>{catalogSort=e.target.value;renderProducts()};$("checkout").onclick=checkout;
+function switchTab(t){
+ if(!["catalog","orders","profile"].includes(t))return;
+ $("catalogView").hidden=t!=="catalog";
+ $("ordersView").hidden=t!=="orders";
+ $("profileView").hidden=t!=="profile";
+ document.querySelectorAll("[data-nav],[data-go]").forEach(b=>b.classList.toggle("active",(b.dataset.nav||b.dataset.go)===t));
+ document.querySelectorAll(".tabs .tab").forEach(b=>b.classList.toggle("active",b.id===t+"Tab"));
+ $("cartbar").hidden=t!=="catalog"||cart.size===0;
+ if(t==="orders")showOrders();
+ if(t==="profile")loadProfile();
+ window.scrollTo({top:0,behavior:"smooth"});
+}
+document.querySelectorAll("[data-nav],[data-go]").forEach(b=>b.addEventListener("click",()=>switchTab(b.dataset.nav||b.dataset.go)));
+$("catalogTab").onclick=()=>switchTab("catalog");$("ordersTab").onclick=()=>switchTab("orders");$("profileTab").onclick=()=>switchTab("profile");
+$("search").oninput=e=>{query=e.target.value.toLowerCase().trim();renderProducts()};
+if($("catalogSort"))$("catalogSort").onchange=e=>{catalogSort=e.target.value;renderProducts()};
+$("checkout").onclick=checkout;
 $("clearCart").onclick=()=>{cart.clear();updateCart();renderProducts();toast("Корзина очищена")};
 document.body.classList.add("digital-store");
-document.querySelectorAll("[data-nav],[data-go]").forEach(b=>b.onclick=()=>switchTab(b.dataset.nav||b.dataset.go));
-$("walletTopupBtn").onclick=openWalletTopup;$("walletTopupClose").onclick=closeWalletTopup;$("walletTopupPay").onclick=submitWalletTopup;document.querySelectorAll("[data-topup-amount]").forEach(b=>b.onclick=()=>{$("walletTopupCustom").value=(Number(b.dataset.topupAmount)/100).toString();document.querySelectorAll("[data-topup-amount]").forEach(x=>x.classList.toggle("active",x===b))});$("walletTopupModal").addEventListener("click",e=>{if(e.target.id==="walletTopupModal")closeWalletTopup()});
-loadProducts();$("refreshLiveDrops").onclick=()=>loadLiveDrops(true);if(initData){showOrders()}
+$("walletTopupBtn").onclick=openWalletTopup;$("walletTopupClose").onclick=closeWalletTopup;$("walletTopupPay").onclick=submitWalletTopup;
+document.querySelectorAll("[data-topup-amount]").forEach(b=>b.onclick=()=>{$("walletTopupCustom").value=(Number(b.dataset.topupAmount)/100).toString();document.querySelectorAll("[data-topup-amount]").forEach(x=>x.classList.toggle("active",x===b))});
+$("walletTopupModal").addEventListener("click",e=>{if(e.target.id==="walletTopupModal")closeWalletTopup()});
+loadProducts();if(initData)showOrders();
 </script>
-<script src="/caser-features.js"></script>
 </body></html>
