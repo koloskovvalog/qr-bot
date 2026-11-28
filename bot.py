@@ -107,6 +107,9 @@ async def init_db():
                     price_minor BIGINT NOT NULL DEFAULT 100,
                     currency TEXT NOT NULL DEFAULT 'RUB',
                     active BOOLEAN NOT NULL DEFAULT TRUE,
+                    stock_quantity INTEGER NOT NULL DEFAULT -1,
+                    category TEXT NOT NULL DEFAULT '',
+                    image_url TEXT,
                     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
                 );
 
@@ -137,6 +140,9 @@ async def init_db():
                     ADD COLUMN IF NOT EXISTS price_minor BIGINT NOT NULL DEFAULT 100,
                     ADD COLUMN IF NOT EXISTS currency TEXT NOT NULL DEFAULT 'RUB',
                     ADD COLUMN IF NOT EXISTS active BOOLEAN NOT NULL DEFAULT TRUE,
+                    ADD COLUMN IF NOT EXISTS stock_quantity INTEGER NOT NULL DEFAULT -1,
+                    ADD COLUMN IF NOT EXISTS category TEXT NOT NULL DEFAULT '',
+                    ADD COLUMN IF NOT EXISTS image_url TEXT,
                     ADD COLUMN IF NOT EXISTS created_at TIMESTAMPTZ NOT NULL DEFAULT NOW();
 
                 ALTER TABLE orders
@@ -841,7 +847,7 @@ async def health(request):
 async def get_products(request):
     async with db.acquire() as conn:
         rows = await conn.fetch("""
-            SELECT id, title, description, price_minor, currency
+            SELECT id, title, description, price_minor, currency, category, image_url, stock_quantity
             FROM products
             WHERE active = TRUE
             ORDER BY id DESC
@@ -2955,13 +2961,17 @@ async def create_bulk_orders(request):
         async with conn.transaction():
             for product_id in product_ids:
                 product = await conn.fetchrow("""
-                    SELECT id, title, price_minor, currency
+                    SELECT id, title, price_minor, currency, stock_quantity
                     FROM products
                     WHERE id = $1 AND active = TRUE
-                    FOR SHARE
+                    FOR UPDATE
                 """, product_id)
                 if not product:
                     raise web.HTTPNotFound(text=f"Товар {product_id} не найден или отключён")
+                if product["stock_quantity"] == 0:
+                    raise web.HTTPConflict(text=f"Товар «{product['title']}» закончился")
+                if product["stock_quantity"] > 0:
+                    await conn.execute("UPDATE products SET stock_quantity=stock_quantity-1 WHERE id=$1", product_id)
                 order_id = await conn.fetchval("""
                     INSERT INTO orders(user_id, username, product_id, product_title, amount_minor, currency)
                     VALUES($1, $2, $3, $4, $5, $6)
@@ -3266,6 +3276,9 @@ async def admin_add_product(request):
         description = str(data.get("description", "")).strip()
         currency = str(data.get("currency", "RUB")).upper()
         price_minor = price_to_minor(data.get("price"))
+        category = str(data.get("category", "")).strip()[:60]
+        image_url = str(data.get("image_url", "")).strip()
+        stock_quantity = int(data.get("stock_quantity", -1))
 
     except (ValueError, TypeError, json.JSONDecodeError):
         raise web.HTTPBadRequest(text="Проверьте данные товара")
@@ -3278,18 +3291,19 @@ async def admin_add_product(request):
 
     if currency not in {"RUB", "EUR", "USD"}:
         raise web.HTTPBadRequest(text="Недопустимая валюта")
+    if stock_quantity < -1:
+        raise web.HTTPBadRequest(text="Количество: -1 для безлимита или число от 0")
+    if image_url and not image_url.startswith(("https://", "http://")):
+        raise web.HTTPBadRequest(text="Изображение должно быть по HTTP(S)-ссылке")
 
     async with db.acquire() as conn:
         product_id = await conn.fetchval(
             """
-            INSERT INTO products(title, description, price_minor, currency)
-            VALUES($1, $2, $3, $4)
+            INSERT INTO products(title, description, price_minor, currency, category, image_url, stock_quantity)
+            VALUES($1, $2, $3, $4, $5, $6, $7)
             RETURNING id
             """,
-            title,
-            description,
-            price_minor,
-            currency,
+            title, description, price_minor, currency, category, image_url or None, stock_quantity,
         )
 
     await write_audit(
@@ -3365,13 +3379,15 @@ async def admin_get_products(request):
     require_admin(request)
     async with db.acquire() as conn:
         rows = await conn.fetch("""
-            SELECT id, title, description, price_minor, currency, active, created_at
+            SELECT id, title, description, price_minor, currency, active, stock_quantity, category, image_url, created_at
             FROM products ORDER BY id DESC LIMIT 200
         """)
     return web.json_response({"items": [{
         "id": r["id"], "title": r["title"], "description": r["description"],
         "price_minor": r["price_minor"], "currency": r["currency"],
-        "active": r["active"], "created_at": r["created_at"].isoformat(),
+        "active": r["active"], "stock_quantity": r["stock_quantity"],
+        "category": r["category"], "image_url": r["image_url"],
+        "created_at": r["created_at"].isoformat(),
     } for r in rows]})
 
 
@@ -3510,18 +3526,26 @@ async def admin_update_product(request):
         description = str(data.get("description", "")).strip()
         currency = str(data.get("currency", "RUB")).upper()
         price_minor = price_to_minor(data.get("price"))
-        active = bool(data.get("active", True))
+        active = data.get("active", True) is True or str(data.get("active", True)).lower() == "true"
+        category = str(data.get("category", "")).strip()[:60]
+        image_url = str(data.get("image_url", "")).strip()
+        stock_quantity = int(data.get("stock_quantity", -1))
     except (ValueError, TypeError, json.JSONDecodeError):
         raise web.HTTPBadRequest(text="Проверьте название, цену и валюту")
     if not title or len(title) > 120 or len(description) > 1500:
         raise web.HTTPBadRequest(text="Название обязательно; описание до 1500 символов")
     if currency not in {"RUB", "EUR", "USD"}:
         raise web.HTTPBadRequest(text="Недопустимая валюта")
+    if stock_quantity < -1:
+        raise web.HTTPBadRequest(text="Количество: -1 для безлимита или число от 0")
+    if image_url and not image_url.startswith(("https://", "http://")):
+        raise web.HTTPBadRequest(text="Изображение должно быть по HTTP(S)-ссылке")
     async with db.acquire() as conn:
         row = await conn.fetchrow("""
             UPDATE products SET title=$1, description=$2, price_minor=$3,
-                currency=$4, active=$5 WHERE id=$6 RETURNING id
-        """, title, description, price_minor, currency, active, product_id)
+                currency=$4, active=$5, category=$6, image_url=$7, stock_quantity=$8
+            WHERE id=$9 RETURNING id
+        """, title, description, price_minor, currency, active, category, image_url or None, stock_quantity, product_id)
     if not row:
         raise web.HTTPNotFound(text="Товар не найден")
     await write_audit(user["id"], "product_updated", {"product_id": product_id})
