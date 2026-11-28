@@ -677,6 +677,15 @@ main{max-width:1120px!important}
 @media(max-width:700px){.showcase-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:9px!important}.showcase-tile{min-height:128px!important}.showcase-tile strong{margin-top:48px!important}.ux-welcome{min-height:190px!important;padding:21px!important}.ux-welcome:before{right:-70px}.store-announcement{padding:10px 11px}.announcement-status{font-size:7px}}
 @media(max-width:370px){.showcase-tile{min-height:116px!important}.showcase-tile strong{font-size:12px!important}.showcase-tile small{font-size:9px!important}}
 
+
+/* NEXORA product artwork: brand-led visual catalog */
+.product-art{height:126px!important;position:relative;overflow:hidden;border:1px solid #78643a;background:radial-gradient(circle at 50% 35%,#5a4826 0,#292417 42%,#111820 100%)!important;box-shadow:inset 0 1px 0 #ffffff18,0 8px 22px #0005;margin-bottom:13px!important}
+.product-art:before{content:"";position:absolute;width:130px;height:130px;border-radius:50%;background:#e8c87918;filter:blur(16px);left:50%;top:50%;transform:translate(-50%,-50%)}
+.product-brand-logo{position:relative;z-index:2;width:66px;height:66px;object-fit:contain;filter:drop-shadow(0 8px 16px #0009)}
+.product-art-image{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;padding:12px;z-index:2;background:linear-gradient(145deg,#ffffff08,#00000022)}
+.product-art-fallback{position:absolute;z-index:1;left:0;right:0;bottom:10px;text-align:center;color:#e8d39b;font-size:9px;font-weight:950;letter-spacing:2px;text-shadow:0 2px 8px #000}
+.art-sheen{position:absolute;inset:0;z-index:3;pointer-events:none;background:linear-gradient(115deg,transparent 25%,#ffffff0a 48%,transparent 68%)}
+@media(max-width:520px){.product-art{height:105px!important}.product-brand-logo{width:55px;height:55px}}
 </style>
 </head>
 <body><main>
@@ -890,6 +899,27 @@ const STORE_MODE="digital";const headers={"Content-Type":"application/json","X-T
 let products=[],cart=new Map(),category="Все",query="";
 const icons=[["chatgpt","✦"],["нейросет","✦"],["netflix","▶"],["spotify","♫"],["youtube","▶"],["steam","◆"],["telegram","✈"],["discord","◈"],["vpn","⌁"],["ключ","▣"],["подароч","🎁"]];
 function iconFor(p){const s=(p.title+" "+(p.description||"")).toLowerCase();return icons.find(([k])=>s.includes(k))?.[1]||"◇"}
+function artworkFor(p){
+ const s=(p.title+" "+(p.description||"")).toLowerCase();
+ const brands=[
+  [/chatgpt|openai|нейросет|\\bai\\b/,"openai","FFFFFF","AI"],
+  [/spotify|музык/,"spotify","1ED760","MUSIC"],
+  [/netflix|кино/,"netflix","E50914","VIDEO"],
+  [/youtube/,"youtube","FF0033","VIDEO"],
+  [/telegram/,"telegram","26A5E4","TG"],
+  [/discord/,"discord","5865F2","CHAT"],
+  [/steam/,"steam","FFFFFF","STEAM"],
+  [/xbox/,"xbox","107C10","XBOX"],
+  [/playstation|psn/,"playstation","FFFFFF","PSN"],
+  [/vpn/,"protonvpn","8B6DFF","VPN"],
+  [/twitch/,"twitch","9146FF","LIVE"]
+ ];
+ const match=brands.find(([re])=>re.test(s));
+ const custom=typeof p.image_url==="string"&&/^https?:\\/\\//i.test(p.image_url)?p.image_url:(typeof p.image==="string"&&/^https?:\\/\\//i.test(p.image)?p.image:null);
+ if(custom)return '<img class="product-art-image" src="'+esc(custom)+'" alt="" loading="lazy" onerror="this.remove()">';
+ if(match)return '<img class="product-brand-logo" src="https://cdn.simpleicons.org/'+match[1]+'/'+match[2]+'" alt="" loading="lazy" onerror="this.style.display=\\'none\\'"><span class="product-art-fallback">'+match[3]+'</span>';
+ return '<span class="product-art-fallback">'+iconFor(p)+'</span>';
+}
 function categoryFor(p){const s=(p.title+" "+(p.description||"")).toLowerCase();if(/chatgpt|нейросет|подпис|ai\b/.test(s))return "Подписки";if(/netflix|spotify|youtube|кино|музык/.test(s))return "Развлечения";if(/steam|ключ|игр|game/.test(s))return "Игры";if(/vpn|proxy|прокси/.test(s))return "Сервисы";if(/telegram|discord/.test(s))return "Аккаунты и мессенджеры";return "Другое"}
 function toast(m){$("toast").textContent=m;$("toast").style.display="block";setTimeout(()=>$("toast").style.display="none",3200)}
 function esc(v){return String(v).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
@@ -897,7 +927,7 @@ function money(n,c){return (Number(n)/100).toFixed(2)+" "+c}
 async function api(url,options={}){const r=await fetch(url,{...options,headers:{...headers,...(options.headers||{})}});let d={};const raw=await r.text();try{d=raw?JSON.parse(raw):{}}catch(_){d={message:raw.replace(/<[^>]*>/g," ").replace(/\\s+/g," ").trim()}}if(!r.ok)throw new Error(d.message||d.error||"Ошибка запроса: "+r.status);return d}
 function renderFilters(){const cats=["Все",...new Set(products.map(categoryFor))];$("filters").innerHTML=cats.map(c=>'<button class="chip '+(category===c?"active":"")+'" data-cat="'+esc(c)+'">'+esc(c)+'</button>').join("");document.querySelectorAll("[data-cat]").forEach(b=>b.onclick=()=>{category=b.dataset.cat;renderFilters();renderProducts()})}
 function renderProducts(){const list=products.filter(p=>(category==="Все"||categoryFor(p)===category)&&((p.title+" "+(p.description||"")).toLowerCase().includes(query)));$("count").textContent=list.length+" поз.";if(!list.length){$("products").innerHTML='<div class="empty">Ничего не найдено. Попробуйте изменить запрос.</div>';return}
-$("products").innerHTML=list.map(p=>'<article class="product"><div class="art">'+iconFor(p)+'</div><span class="tag">'+esc(categoryFor(p).toUpperCase())+'</span><h3>'+esc(p.title)+'</h3><div class="desc">'+esc(p.description||"Описание уточняется")+'</div><div class="bottom"><span class="price">'+money(p.price_minor,p.currency)+'</span><div class="product-actions"><button class="buy" data-add="'+p.id+'">'+(cart.has(p.id)?"В корзине · "+cart.get(p.id)+" шт.":"+ Добавить")+'</button>'+(cart.has(p.id)?'<button class="cart-remove" data-remove="'+p.id+'" aria-label="Убрать один">−</button>':"")+'</div></div></article>').join("");
+$("products").innerHTML=list.map(p=>'<article class="product"><div class="art product-art">'+artworkFor(p)+'<span class="art-sheen"></span></div><span class="tag">'+esc(categoryFor(p).toUpperCase())+'</span><h3>'+esc(p.title)+'</h3><div class="desc">'+esc(p.description||"Описание уточняется")+'</div><div class="bottom"><span class="price">'+money(p.price_minor,p.currency)+'</span><div class="product-actions"><button class="buy" data-add="'+p.id+'">'+(cart.has(p.id)?"В корзине · "+cart.get(p.id)+" шт.":"+ Добавить")+'</button>'+(cart.has(p.id)?'<button class="cart-remove" data-remove="'+p.id+'" aria-label="Убрать один">−</button>':"")+'</div></div></article>').join("");
 document.querySelectorAll("[data-add]").forEach(b=>b.onclick=()=>addCart(Number(b.dataset.add)));document.querySelectorAll("[data-remove]").forEach(b=>b.onclick=()=>removeCartOne(Number(b.dataset.remove)))}
 function addCart(id){cart.set(id,(cart.get(id)||0)+1);updateCart();renderProducts();toast("Добавлено в корзину")}
 function removeCartOne(id){const n=cart.get(id)||0;if(n<=1)cart.delete(id);else cart.set(id,n-1);updateCart();renderProducts()}
