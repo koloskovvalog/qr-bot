@@ -1418,9 +1418,9 @@ async def build_cases_response(request):
             "estimated_rtp_percent": round((sum(int(x["weight"]) * int(x.get("market_price_minor") or x.get("value_minor") or 0) * 90 for x in contents) / (total * 100)) * 100 / case["reference_price_minor"], 2) if total and case["reference_price_minor"] else None,
             "currency": case["currency"],
             "image_url": case["image_url"] or fallback_case_image,
-            "demo_only": False,
-            "catalog_only": True,
-            "opening_enabled": False,
+            "demo_only": True,
+            "catalog_only": False,
+            "opening_enabled": True,
             "items_total": len(contents),
             "demo_claim_available": case["id"] in demo_claimable_case_ids,
             "items": [{
@@ -1563,7 +1563,7 @@ async def open_case(request):
                     "image_url": selected.get("image_url"),
                     "value_minor": selected["value_minor"],
                     "market_price_minor": market_minor,
-                    "sell_value_minor": (market_minor * 90 // 100) if market_minor else None,
+                    "sell_value_minor": ((market_minor or int(row["value_minor"] or 0)) * 90 // 100),
                     "inventory_id": inventory_id,
                     "opening_id": opening_id,
                     "chance_percent": round(selected["weight"] * 100 / total, 2),
@@ -1873,7 +1873,7 @@ async def sell_inventory_item(request):
     async with db.acquire() as conn:
         async with conn.transaction():
             item = await conn.fetchrow("""
-                SELECT id, item_type, item_name, market_hash_name
+                SELECT id, item_type, item_name, market_hash_name, value_minor
                 FROM user_inventory
                 WHERE id=$1 AND user_id=$2 AND consumed_at IS NULL
                 FOR UPDATE
@@ -1890,12 +1890,12 @@ async def sell_inventory_item(request):
             fresh = bool(price and
                          (datetime.now(timezone.utc) - price["fetched_at"]).total_seconds() <= 43200)
             market_minor = steam_price_to_minor(price["lowest_price"]) if fresh else None
-            if not market_minor:
+            # Demo-only fallback: use catalog virtual value when no fresh quote exists.
+            virtual_base = market_minor or int(item["value_minor"] or 0)
+            if not virtual_base:
                 queue_cs2_price_refresh([{"market_hash_name": item["market_hash_name"]}])
-                raise web.HTTPConflict(text="Цена скина обновляется с Lis-Skins / Market.CSGO. Попробуйте продать предмет чуть позже.")
-
-            # Demo marketplace credit: 90% of the fresh Steam lowest listing.
-            sale_minor = market_minor * 90 // 100
+                raise web.HTTPConflict(text="Не удалось рассчитать виртуальную стоимость предмета. Попробуйте позже.")
+            sale_minor = virtual_base * 90 // 100
             if sale_minor <= 0:
                 raise web.HTTPConflict(text="Не удалось рассчитать цену продажи")
             await conn.execute("""
@@ -1956,7 +1956,7 @@ async def get_inventory(request):
             "value_minor": market_minor or row["value_minor"],
             "market_price_minor": market_minor,
             "market_price_stale": bool(market_minor and refresh_due),
-            "sell_value_minor": (market_minor * 90 // 100) if market_minor else None,
+            "sell_value_minor": ((market_minor or int(row["value_minor"] or 0)) * 90 // 100),
             "price_updated_at": row["fetched_at"].isoformat() if usable else None,
             "source": row["source"], "created_at": row["created_at"].isoformat(),
             "market_hash_name": row["market_hash_name"], "wear": row["wear"],
@@ -2870,6 +2870,7 @@ async def suggest_upgrade_target(request):
 
 
 async def create_upgrade_attempt(request):
+    """Server-side virtual upgrade. No cash or Steam items are involved."""
     user = verify_telegram_user(request)
     try:
         data = await request.json()
@@ -2881,93 +2882,32 @@ async def create_upgrade_attempt(request):
     if item_type not in {"skin", "case"} or not target_id:
         raise web.HTTPBadRequest(text="Некорректный тип или цель апгрейда")
     catalog = await load_cs2_catalog("skins" if item_type == "skin" else "cases")
-    target = next((x for x in catalog if x["id"] == target_id), None)
+    target = next((x for x in catalog if str(x.get("id")) == target_id), None)
     if not target:
         raise web.HTTPNotFound(text="Целевой предмет не найден в каталоге")
     async with db.acquire() as conn:
         async with conn.transaction():
             source = await conn.fetchrow("""
-                SELECT id, item_type, item_name, rarity, value_minor, market_hash_name
+                SELECT id, item_type, item_name, rarity, value_minor
                 FROM user_inventory
                 WHERE id=$1 AND user_id=$2 AND item_type=$3 AND consumed_at IS NULL
                 FOR UPDATE
             """, source_id, user["id"], item_type)
             if not source:
                 raise web.HTTPNotFound(text="Предмет уже использован или не найден")
-            source_value = int(source["value_minor"])
-            target_value = int(target["value_minor"])
-            if item_type == "skin":
-                source_market_name = source["market_hash_name"]
-                if not source_market_name:
-                    source_label = str(source["item_name"] or "").strip().casefold()
-                    matches = [
-                        x for x in catalog
-                        if str(x.get("name") or "").strip().casefold() == source_label
-                        or str(x.get("base_name") or "").strip().casefold() == source_label
-                    ]
-                    if matches:
-                        exact = [x for x in matches if str(x.get("name") or "").strip().casefold() == source_label]
-                        candidates = exact or matches
-                        candidate_names = [x.get("market_hash_name") for x in candidates if x.get("market_hash_name")]
-                        cached_match = await conn.fetchval("""
-                            SELECT market_hash_name FROM cs2_steam_prices
-                            WHERE market_hash_name = ANY($1::text[]) AND price_source <> 'steam'
-                            ORDER BY fetched_at DESC LIMIT 1
-                        """, candidate_names) if candidate_names else None
-                        source_market_name = cached_match or (candidate_names[0] if candidate_names else None)
-                        if source_market_name:
-                            await conn.execute(
-                                "UPDATE user_inventory SET market_hash_name=$1 WHERE id=$2 AND user_id=$3 AND market_hash_name IS NULL",
-                                source_market_name, source_id, user["id"]
-                            )
-                if not source_market_name:
-                    raise web.HTTPBadRequest(text="Не удалось сопоставить исходный скин с каталогом CS2. Выберите другой предмет.")
-                source_price = await conn.fetchrow("""
-                    SELECT lowest_price, fetched_at FROM cs2_steam_prices
-                    WHERE market_hash_name=$1 AND price_source <> 'steam'
-                """, source_market_name)
-                source_fresh = bool(source_price and
-                    (datetime.now(timezone.utc) - source_price["fetched_at"]).total_seconds() <= CS2_PRICE_USABLE_TTL_SECONDS)
-                source_market_minor = steam_price_to_minor(source_price["lowest_price"]) if source_fresh else None
-                if source_market_minor and (datetime.now(timezone.utc)-source_price["fetched_at"]).total_seconds() > CS2_PRICE_REFRESH_TTL_SECONDS:
-                    queue_cs2_price_refresh([{"market_hash_name": source_market_name}])
-                if not source_market_minor:
-                    queue_cs2_price_refresh([{"market_hash_name": source_market_name}])
-                    return web.json_response({"pending": True, "message": "Обновляем цену исходного скина. Повторите через несколько секунд."}, status=202)
-                source_value = source_market_minor
-                target_price = await conn.fetchrow("""
-                    SELECT lowest_price, fetched_at FROM cs2_steam_prices
-                    WHERE market_hash_name=$1 AND price_source <> 'steam'
-                """, target["market_hash_name"])
-                target_fresh = bool(target_price and
-                    (datetime.now(timezone.utc) - target_price["fetched_at"]).total_seconds() <= CS2_PRICE_USABLE_TTL_SECONDS)
-                target_market_minor = steam_price_to_minor(target_price["lowest_price"]) if target_fresh else None
-                if target_market_minor and (datetime.now(timezone.utc)-target_price["fetched_at"]).total_seconds() > CS2_PRICE_REFRESH_TTL_SECONDS:
-                    queue_cs2_price_refresh([{"market_hash_name": target["market_hash_name"]}])
-                if not target_market_minor:
-                    queue_cs2_price_refresh([{"market_hash_name": target["market_hash_name"]}])
-                    return web.json_response({"pending": True, "message": "Обновляем цену целевого скина. Повторите через несколько секунд."}, status=202)
-                if target_market_minor < 200 or target_market_minor > 10000000:
-                    raise web.HTTPBadRequest(text="Для апгрейда доступны цели стоимостью от 2 до 100 000 ₽ по Lis-Skins / Market.CSGO.")
-                target_value = target_market_minor
-                target["value_minor"] = target_market_minor
-                target["market_price_minor"] = target_market_minor
-            elif target.get("market_hash_name"):
-                market_price = await conn.fetchval("""
-                    SELECT lowest_price FROM cs2_steam_prices
-                    WHERE market_hash_name=$1 AND price_source <> 'steam'
-                """, target["market_hash_name"])
-                market_minor = steam_price_to_minor(market_price)
-                if market_minor:
-                    target_value = market_minor
+            source_value = int(source["value_minor"] or 0)
+            target_value = int(target.get("value_minor") or 0)
+            if source_value <= 0 or target_value <= 0:
+                raise web.HTTPConflict(text="Не удалось рассчитать виртуальную стоимость предметов")
             if target_value <= source_value:
-                raise web.HTTPBadRequest(text="Выберите предмет дороже исходного")
+                raise web.HTTPBadRequest(text="Выберите цель дороже исходного предмета")
             chance = min(75.0, max(0.01, round(source_value / target_value * 75, 2)))
             roll = secrets.randbelow(10000)
             success = roll < int(chance * 100)
-            await conn.execute("""
-                UPDATE user_inventory SET consumed_at=NOW() WHERE id=$1
-            """, source_id)
+            await conn.execute(
+                "UPDATE user_inventory SET consumed_at=NOW() WHERE id=$1 AND user_id=$2",
+                source_id, user["id"]
+            )
             if success:
                 await conn.execute("""
                     INSERT INTO user_inventory(
@@ -2975,12 +2915,11 @@ async def create_upgrade_attempt(request):
                         value_minor, source, market_hash_name, wear,
                         stattrak, souvenir, phase
                     )
-                    VALUES($1, $2, $3, $4, $5, $6, 'upgrade', $7, $8, $9, $10, $11)
-                """, user["id"], item_type, target["name"], target["rarity"],
-                     target["image_url"], target_value,
-                     target.get("market_hash_name"), target.get("wear"),
-                     target.get("stattrak", False), target.get("souvenir", False),
-                     target.get("phase"))
+                    VALUES($1,$2,$3,$4,$5,$6,'demo_upgrade',$7,$8,$9,$10,$11)
+                """, user["id"], item_type, target["name"], target.get("rarity") or "Неизвестно",
+                     target.get("image_url"), target_value, target.get("market_hash_name"),
+                     target.get("wear"), bool(target.get("stattrak")),
+                     bool(target.get("souvenir")), target.get("phase"))
             attempt_id = await conn.fetchval("""
                 INSERT INTO upgrade_attempts(
                     user_id, item_type, source_inventory_id, source_name,
@@ -2990,14 +2929,17 @@ async def create_upgrade_attempt(request):
                 VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)
                 RETURNING id
             """, user["id"], item_type, source_id, source["item_name"],
-                 target["name"], target["image_url"], source_value,
+                 target["name"], target.get("image_url"), source_value,
                  target_value, chance, roll, success)
     return web.json_response({
         "ok": True, "attempt_id": attempt_id, "success": success,
-        "chance_percent": chance, "roll_percent": roll / 100.0, "source_name": source["item_name"],
-        "target": target, "preview_only": True, "demo_only": False,
-        "message": "Успех! Предмет добавлен в инвентарь." if success else "Неудача. Виртуальный предмет ставки списан.",
+        "chance_percent": chance, "roll_percent": roll / 100.0,
+        "source_name": source["item_name"], "target": target,
+        "preview_only": False, "demo_only": True,
+        "message": "Успех! Виртуальный предмет добавлен в инвентарь." if success
+                   else "Неудача. Виртуальный предмет ставки списан.",
     })
+
 
 async def get_live_drops(request):
     """Public, anonymized feed of real demo case openings and upgrader results."""
@@ -4916,20 +4858,19 @@ async def store_boundary_middleware(request: web.Request, handler):
         )
         if matches(disabled_demo):
             raise web.HTTPGone(text="Этот демонстрационный раздел ShirpDrop отключён.")
-        # Case catalogue and upgrade target suggestions are read-only previews.
-        # Opening cases and consuming inventory through an upgrade stay disabled
-        # until a real item-delivery provider and approved payment flow exist.
-        if request.path.startswith("/api/cases/") and not (
-            request.method == "POST"
-            and re.fullmatch(r"/api/cases/\d+/claim", request.path)
+        # Explicit demo-only gameplay: no cash payments or Steam item transfers.
+        if request.path.startswith("/api/cases/") and request.method == "POST" and not (
+            re.fullmatch(r"/api/cases/\d+/claim", request.path)
+            or re.fullmatch(r"/api/cases/\d+/open", request.path)
         ):
-            raise web.HTTPGone(text="Открытие кейсов пока недоступно: подключение реальной выдачи предметов ещё не завершено.")
+            raise web.HTTPGone(text="Эта операция недоступна в демоверсии.")
         if request.path.startswith("/api/upgrades/") and not (
             request.path == "/api/upgrades/suggest" and request.method == "POST"
+            or request.path == "/api/upgrades/attempt" and request.method == "POST"
         ):
-            raise web.HTTPGone(text="Реальные апгрейды пока отключены. Можно просматривать каталог и рассчитывать цель.")
-        if request.path.startswith("/api/inventory/") and request.path.endswith("/sell"):
-            raise web.HTTPGone(text="Продажа виртуальных предметов отключена. Денежные средства доступны только через подтверждённые платежи.")
+            raise web.HTTPGone(text="Эта операция недоступна в демоверсии.")
+        if mode == "cases" and request.path == "/api/wallet/topups" and request.method == "POST":
+            raise web.HTTPGone(text="Пополнение реальными деньгами отключено в демоверсии ShirpDrop.")
 
         if mode == "digital" and matches(case_only):
             raise web.HTTPNotFound(text="Этот раздел доступен в магазине QR CASES")
@@ -4954,6 +4895,7 @@ def create_app():
     app.router.add_post("/api/referrals/apply", apply_referral_code)
     app.router.add_get("/api/cases", get_cases)
     app.router.add_post("/api/cases/{case_id}/claim", claim_demo_case)
+    app.router.add_post("/api/cases/{case_id}/open", open_case)
     app.router.add_get("/api/demo-claim-status", get_demo_claim_status)
     app.router.add_get("/api/live-drops", get_live_drops)
     app.router.add_get("/api/creator-cases", get_creator_cases)
@@ -4964,6 +4906,7 @@ def create_app():
     app.router.add_get("/api/inventory", get_inventory)
     # Read-only upgrade target discovery used by the Mini App auto-picker.
     app.router.add_post("/api/upgrades/suggest", suggest_upgrade_target)
+    app.router.add_post("/api/upgrades/attempt", create_upgrade_attempt)
     app.router.add_get("/api/wallet", get_wallet)
     app.router.add_get("/api/wallet/cash", get_cash_wallet)
     app.router.add_post("/api/wallet/topups", create_telebotly_topup)
