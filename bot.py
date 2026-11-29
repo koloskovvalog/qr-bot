@@ -3923,7 +3923,7 @@ async def admin_export_finance(request):
         import csv
         import io
         output = io.StringIO(newline="")
-        writer = csv.writer(output, delimiter=";" if fmt == "csv" else "\\t")
+        writer = csv.writer(output, delimiter=";" if fmt == "csv" else "\t")
         writer.writerow([x[0] for x in columns])
         for item in items:
             writer.writerow([item.get(key, "") for _, key in columns])
