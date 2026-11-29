@@ -3783,14 +3783,14 @@ async def admin_finance_rows(request):
             SELECT 'order'::text AS event_type, o.id::text AS ref,
                    o.user_id, COALESCE(o.username,'') AS username,
                    CASE WHEN o.status IN ('paid','delivered') THEN 'Покупка подтверждена'
-                        WHEN o.status='refunded' THEN 'Возврат'
+                        WHEN o.status='refunded' THEN 'Возврат по заказу'
                         WHEN o.status='cancelled' THEN 'Заказ отменён'
                         ELSE 'Заказ создан — ожидает оплаты' END AS title,
-                   CASE WHEN o.status='refunded' THEN -o.amount_minor
-                        WHEN o.status IN ('paid','delivered') THEN o.amount_minor ELSE 0 END::bigint AS amount_minor,
+                   CASE WHEN o.status IN ('paid','delivered') THEN o.amount_minor
+                        WHEN o.status='refunded' THEN -o.amount_minor ELSE 0 END::bigint AS amount_minor,
                    o.currency, o.status AS status,
-                   CASE WHEN o.status='refunded' THEN 'out'
-                        WHEN o.status IN ('paid','delivered') THEN 'in' ELSE 'info' END AS direction,
+                   CASE WHEN o.status IN ('paid','delivered') THEN 'in'
+                        WHEN o.status='refunded' THEN 'out' ELSE 'info' END AS direction,
                    o.updated_at AS created_at,
                    'Заказ #' || o.id || ': ' || o.product_title AS details,
                    FALSE AS demo
@@ -3799,10 +3799,30 @@ async def admin_finance_rows(request):
               AND ($2::timestamptz IS NULL OR o.updated_at < $2)
               AND ($3::bigint IS NULL OR o.user_id=$3)
               AND ($4::text='' OR 'order'=$4)
+
             UNION ALL
+
+            SELECT 'topup'::text, wt.id::text, wt.user_id, ''::text,
+                   CASE WHEN wt.status='credited' THEN 'Пополнение кошелька подтверждено'
+                        WHEN wt.status='pending' THEN 'Пополнение ожидает оплаты'
+                        ELSE 'Пополнение: ' || wt.status END,
+                   CASE WHEN wt.status='credited' THEN wt.amount_minor ELSE 0 END::bigint,
+                   wt.currency, wt.status,
+                   CASE WHEN wt.status='credited' THEN 'in' ELSE 'info' END,
+                   COALESCE(wt.credited_at, wt.updated_at, wt.created_at),
+                   'Пополнение #' || wt.id || ' · TeleBotly · платёж ' || COALESCE(wt.provider_payment_id,'не создан'),
+                   NOT wt.livemode
+            FROM wallet_topups wt
+            WHERE ($1::timestamptz IS NULL OR COALESCE(wt.credited_at, wt.updated_at, wt.created_at) >= $1)
+              AND ($2::timestamptz IS NULL OR COALESCE(wt.credited_at, wt.updated_at, wt.created_at) < $2)
+              AND ($3::bigint IS NULL OR wt.user_id=$3)
+              AND ($4::text='' OR 'topup'=$4)
+
+            UNION ALL
+
             SELECT 'payment'::text, pt.id::text, pt.user_id, ''::text,
-                   'Платёжная транзакция DEMO', 0::bigint, pt.currency,
-                   pt.status, 'info', pt.updated_at,
+                   'Платёжная транзакция · ' || pt.provider_code,
+                   0::bigint, pt.currency, pt.status, 'info', pt.updated_at,
                    'Транзакция #' || pt.id || ' · заказ #' || pt.order_id || ' · ' || pt.external_reference,
                    TRUE
             FROM payment_transactions pt
@@ -3810,7 +3830,7 @@ async def admin_finance_rows(request):
               AND ($2::timestamptz IS NULL OR pt.updated_at < $2)
               AND ($3::bigint IS NULL OR pt.user_id=$3)
               AND ($4::text='' OR 'payment'=$4)
-            ORDER BY created_at DESC LIMIT 2000
+            ORDER BY created_at DESC LIMIT 10000
         """
     else:
         sql = """
@@ -3840,7 +3860,7 @@ async def admin_finance_rows(request):
               AND ($2::timestamptz IS NULL OR aw.created_at < $2)
               AND ($3::bigint IS NULL OR aw.user_id=$3)
               AND ($4::text='' OR 'adjustment'=$4)
-            ORDER BY created_at DESC LIMIT 2000
+            ORDER BY created_at DESC LIMIT 10000
         """
     async with db.acquire() as conn:
         rows = await conn.fetch(sql, from_dt, to_dt, user_id, kind)
@@ -3848,12 +3868,25 @@ async def admin_finance_rows(request):
     for row in rows:
         item = dict(row)
         item["created_at"] = row["created_at"].isoformat()
+        item["amount"] = str((Decimal(item.get("amount_minor") or 0) / Decimal(100)).quantize(Decimal("0.01")))
         items.append(item)
     return items
 
 
 async def admin_get_finance(request):
     items = await admin_finance_rows(request)
+    totals = {"sales_turnover": {}, "real_topups": {}, "refunds": {}, "demo_topups": {}}
+    for item in items:
+        currency = item["currency"]
+        bucket = None
+        if item["event_type"] == "order" and item["status"] in {"paid", "delivered"}:
+            bucket = "sales_turnover"
+        elif item["event_type"] == "order" and item["status"] == "refunded":
+            bucket = "refunds"
+        elif item["event_type"] == "topup" and item["status"] == "credited":
+            bucket = "demo_topups" if item["demo"] else "real_topups"
+        if bucket:
+            totals[bucket][currency] = totals[bucket].get(currency, 0) + abs(item["amount_minor"])
     incoming = {}
     outgoing = {}
     for item in items:
@@ -3867,8 +3900,11 @@ async def admin_get_finance(request):
         "count": len(items),
         "incoming": incoming,
         "outgoing": outgoing,
+        **totals,
+        "purchase_count": sum(1 for x in items if x["event_type"] == "order" and x["status"] in {"paid", "delivered"}),
+        "pending_topups": sum(1 for x in items if x["event_type"] == "topup" and x["status"] == "pending"),
         "store": request.headers.get("X-Store-Mode", "digital"),
-        "note": "DEMO и виртуальные операции не являются реальными денежными платежами."
+        "note": "Пополнения — это средства на балансе покупателя, а не выручка магазина. DEMO и виртуальные операции не являются реальными денежными платежами. Комиссии провайдера не учитываются, пока провайдер не передаёт их в API."
     })
 
 
@@ -3878,9 +3914,9 @@ async def admin_export_finance(request):
     columns = [
         ("Дата и время", "created_at"), ("Тип", "title"),
         ("Telegram ID", "user_id"), ("Username", "username"),
-        ("Сумма", "amount"),
-        ("Валюта", "currency"), ("Направление", "direction"),
-        ("Статус", "status"), ("Источник", "details"),
+        ("Сумма", "amount"), ("Валюта", "currency"),
+        ("Направление", "direction"), ("Статус", "status"),
+        ("Источник / комментарий", "details"),
         ("DEMO / виртуально", "demo"), ("ID записи", "ref")
     ]
     if fmt in {"csv", "txt"}:
