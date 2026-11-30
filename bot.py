@@ -42,6 +42,9 @@ CS2SELL_API_KEY = os.getenv("CS2SELL_API_KEY", "").strip()
 TELEBOTLY_PAY_KEY = os.getenv("TELEBOTLY_PAY_KEY", "").strip()
 TELEBOTLY_WEBHOOK_SECRET = os.getenv("TELEBOTLY_WEBHOOK_SECRET", "").strip()
 TELEBOTLY_API_BASE = "https://api.telebotly.app/v1"
+PLATEGA_MERCHANT_ID = os.getenv("PLATEGA_MERCHANT_ID", "").strip()
+PLATEGA_SECRET = (os.getenv("PLATEGA_SECRET") or os.getenv("PLATEGA_API_KEY") or "").strip()
+PLATEGA_API_BASE = os.getenv("PLATEGA_API_BASE", "https://api.payplatform.cc").rstrip("/")
 CS2SELL_WEBHOOK_SECRET = os.getenv("CS2SELL_WEBHOOK_SECRET", "").strip()
 SKINSNODE_CLIENT_ID = os.getenv("SKINSNODE_CLIENT_ID", "").strip()
 SKINSNODE_CLIENT_SECRET = os.getenv("SKINSNODE_CLIENT_SECRET", "").strip()
@@ -122,6 +125,7 @@ async def init_db():
                     amount_minor BIGINT NOT NULL DEFAULT 100,
                     currency TEXT NOT NULL DEFAULT 'RUB',
                     status TEXT NOT NULL DEFAULT 'new',
+                    payment_group_id TEXT,
                     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
                     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
                 );
@@ -152,6 +156,7 @@ async def init_db():
     ADD COLUMN IF NOT EXISTS amount_minor BIGINT NOT NULL DEFAULT 100,
     ADD COLUMN IF NOT EXISTS currency TEXT NOT NULL DEFAULT 'RUB',
     ADD COLUMN IF NOT EXISTS status TEXT NOT NULL DEFAULT 'new',
+    ADD COLUMN IF NOT EXISTS payment_group_id TEXT,
     ADD COLUMN IF NOT EXISTS created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW();
     
@@ -194,9 +199,23 @@ async def init_db():
                     currency TEXT NOT NULL,
                     status TEXT NOT NULL DEFAULT 'demo_pending',
                     external_reference TEXT NOT NULL UNIQUE,
+                    provider_transaction_id TEXT UNIQUE,
                     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
                     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
                 );
+
+                ALTER TABLE payment_transactions
+                    ADD COLUMN IF NOT EXISTS provider_transaction_id TEXT;
+                CREATE UNIQUE INDEX IF NOT EXISTS payment_provider_transaction_unique
+                    ON payment_transactions(provider_transaction_id)
+                    WHERE provider_transaction_id IS NOT NULL;
+
+                CREATE INDEX IF NOT EXISTS orders_payment_group_idx
+                    ON orders(payment_group_id);
+
+                INSERT INTO payment_providers(code, title, mode, enabled, public_config)
+                VALUES('platega', 'Platega', 'live', FALSE, '{"method":"SBP"}'::jsonb)
+                ON CONFLICT(code) DO NOTHING;
 
                 CREATE TABLE IF NOT EXISTS customer_profiles (
                     user_id BIGINT PRIMARY KEY,
@@ -4087,6 +4106,322 @@ async def create_demo_payment(request):
     })
 
 
+
+async def create_platega_checkout(request):
+    """Create one Platega SBP payment for all items in the customer's cart."""
+    user = verify_telegram_user(request)
+    if not PLATEGA_MERCHANT_ID or not PLATEGA_SECRET:
+        raise web.HTTPServiceUnavailable(
+            text="Оплата временно недоступна: администратор не настроил Platega API."
+        )
+    try:
+        data = await request.json()
+        raw_ids = data.get("product_ids")
+        if not isinstance(raw_ids, list) or not raw_ids or len(raw_ids) > 20:
+            raise ValueError()
+        product_ids = [int(value) for value in raw_ids]
+    except (ValueError, TypeError, json.JSONDecodeError):
+        raise web.HTTPBadRequest(text="Передайте от 1 до 20 корректных product_ids")
+
+    payment_group = secrets.token_hex(16)
+    created_orders = []
+    total_minor = 0
+    currency = "RUB"
+
+    async with db.acquire() as conn:
+        async with conn.transaction():
+            for product_id in product_ids:
+                product = await conn.fetchrow("""
+                    SELECT id, title, price_minor, currency, stock_quantity
+                    FROM products
+                    WHERE id=$1 AND active=TRUE
+                    FOR UPDATE
+                """, product_id)
+                if not product:
+                    raise web.HTTPNotFound(text=f"Товар {product_id} не найден или отключён")
+                if product["currency"] != "RUB":
+                    raise web.HTTPBadRequest(text="Platega checkout сейчас принимает только RUB")
+                if product["stock_quantity"] == 0:
+                    raise web.HTTPConflict(text=f"Товар «{product['title']}» закончился")
+                if product["stock_quantity"] > 0:
+                    await conn.execute(
+                        "UPDATE products SET stock_quantity=stock_quantity-1 WHERE id=$1",
+                        product_id,
+                    )
+                order_id = await conn.fetchval("""
+                    INSERT INTO orders(
+                        user_id, username, product_id, product_title,
+                        amount_minor, currency, status, payment_group_id
+                    )
+                    VALUES($1,$2,$3,$4,$5,$6,'invoice_sent',$7)
+                    RETURNING id
+                """, user["id"], user.get("username"), product["id"],
+                     product["title"], product["price_minor"], product["currency"],
+                     payment_group)
+                created_orders.append({
+                    "order_id": order_id,
+                    "title": product["title"],
+                    "amount_minor": int(product["price_minor"]),
+                })
+                total_minor += int(product["price_minor"])
+
+            if total_minor <= 0:
+                raise web.HTTPBadRequest(text="Сумма заказа должна быть больше нуля")
+
+            await conn.execute("""
+                INSERT INTO payment_providers(code, title, mode, enabled, public_config)
+                VALUES('platega', 'Platega', 'live', TRUE, '{"method":"SBP"}'::jsonb)
+                ON CONFLICT(code) DO UPDATE SET
+                    mode='live', enabled=TRUE, updated_at=NOW()
+            """)
+            first_order_id = created_orders[0]["order_id"]
+            await conn.execute("""
+                INSERT INTO payment_transactions(
+                    order_id, user_id, provider_code, amount_minor, currency,
+                    status, external_reference
+                )
+                VALUES($1,$2,'platega',$3,'RUB','creating',$4)
+            """, first_order_id, user["id"], total_minor, payment_group)
+            await conn.execute("""
+                INSERT INTO audit_log(actor_id, action, details)
+                VALUES($1,'platega_checkout_created',$2::jsonb)
+            """, user["id"], json.dumps({
+                "payment_group": payment_group,
+                "order_ids": [x["order_id"] for x in created_orders],
+                "amount_minor": total_minor,
+            }))
+
+    base_url = PUBLIC_BASE_URL or f"{request.scheme}://{request.host}"
+    payload = {
+        "paymentMethod": 2,
+        "paymentDetails": {
+            "amount": float(Decimal(total_minor) / Decimal(100)),
+            "currency": "RUB",
+        },
+        "description": f"NEXORA — заказ {payment_group[:10]}",
+        "return": f"{base_url}/?payment=success",
+        "failedUrl": f"{base_url}/?payment=failed",
+        "payload": payment_group,
+        "orderId": payment_group,
+        "metadata": {
+            "userId": str(user["id"]),
+            "userName": str(user.get("username") or ""),
+            "user_email": f"{user['id']}@telegram.org",
+        },
+    }
+    headers = {
+        "X-MerchantId": PLATEGA_MERCHANT_ID,
+        "X-Secret": PLATEGA_SECRET,
+        "Content-Type": "application/json",
+    }
+
+    try:
+        timeout = aiohttp.ClientTimeout(total=25)
+        async with aiohttp.ClientSession(timeout=timeout) as session:
+            async with session.post(
+                f"{PLATEGA_API_BASE}/v2/transaction/process",
+                json=payload,
+                headers=headers,
+            ) as response:
+                response_text = await response.text()
+                try:
+                    result = json.loads(response_text) if response_text else {}
+                except json.JSONDecodeError:
+                    result = {}
+                if response.status not in (200, 201):
+                    logger.error(
+                        "Platega create payment failed: http=%s body=%s",
+                        response.status, json.dumps(result, ensure_ascii=False)[:1000],
+                    )
+                    raise RuntimeError("Platega API отклонил создание платежа")
+    except Exception as exc:
+        async with db.acquire() as conn:
+            async with conn.transaction():
+                await conn.execute("""
+                    UPDATE payment_transactions
+                    SET status='creation_failed', updated_at=NOW()
+                    WHERE external_reference=$1 AND provider_code='platega'
+                """, payment_group)
+                await conn.execute("""
+                    UPDATE orders SET status='cancelled', updated_at=NOW()
+                    WHERE payment_group_id=$1 AND status='invoice_sent'
+                """, payment_group)
+                # Release reserved stock only for products that were limited.
+                for item in created_orders:
+                    await conn.execute("""
+                        UPDATE products SET stock_quantity=stock_quantity+1
+                        WHERE id=(SELECT product_id FROM orders WHERE id=$1)
+                          AND stock_quantity >= 0
+                    """, item["order_id"])
+        logger.exception("Platega checkout creation failed")
+        raise web.HTTPBadGateway(text="Не удалось создать платёж. Попробуйте ещё раз.")
+
+    payment_url = result.get("redirect") or result.get("url")
+    provider_tx_id = result.get("transactionId") or result.get("id")
+    if not payment_url or not provider_tx_id:
+        logger.error("Unexpected Platega create response: %s", json.dumps(result, ensure_ascii=False)[:1000])
+        raise web.HTTPBadGateway(text="Platega вернула неполный ответ при создании платежа.")
+
+    async with db.acquire() as conn:
+        await conn.execute("""
+            UPDATE payment_transactions
+            SET status='pending', provider_transaction_id=$1, updated_at=NOW()
+            WHERE external_reference=$2 AND provider_code='platega'
+        """, str(provider_tx_id), payment_group)
+
+    try:
+        await bot.send_message(
+            user["id"],
+            f"🧾 Заказ NEXORA создан. К оплате: {format_price(total_minor, 'RUB')}.\n"
+            f"Количество позиций: {len(created_orders)}.\nПосле оплаты заказ обновится автоматически.",
+        )
+    except Exception:
+        logger.exception("Could not notify NEXORA customer about payment link")
+
+    return web.json_response({
+        "ok": True,
+        "payment_url": payment_url,
+        "payment_group": payment_group,
+        "amount_minor": total_minor,
+        "currency": "RUB",
+        "orders": created_orders,
+        "status": "pending",
+    })
+
+
+async def platega_webhook(request):
+    """Authenticated, amount-checked and idempotent Platega payment callback."""
+    merchant_header = request.headers.get("X-MerchantId", "")
+    secret_header = request.headers.get("X-Secret", "")
+    if (
+        not PLATEGA_MERCHANT_ID or not PLATEGA_SECRET
+        or not hmac.compare_digest(merchant_header, PLATEGA_MERCHANT_ID)
+        or not hmac.compare_digest(secret_header, PLATEGA_SECRET)
+    ):
+        raise web.HTTPUnauthorized(text="Invalid Platega callback credentials")
+
+    try:
+        data = await request.json()
+    except (json.JSONDecodeError, TypeError):
+        raise web.HTTPBadRequest(text="Invalid callback JSON")
+
+    provider_tx_id = str(data.get("id") or "").strip()
+    payment_group = str(data.get("payload") or "").strip()
+    status = str(data.get("status") or "").upper()
+    if not provider_tx_id or not payment_group:
+        raise web.HTTPBadRequest(text="Missing transaction id or payload")
+
+    if status != "CONFIRMED":
+        async with db.acquire() as conn:
+            await conn.execute("""
+                UPDATE payment_transactions
+                SET status=$1, updated_at=NOW()
+                WHERE provider_code='platega'
+                  AND external_reference=$2
+                  AND status NOT IN ('confirmed','paid')
+            """, status.lower(), payment_group)
+        return web.json_response({"ok": True, "ignored": True})
+
+    try:
+        callback_amount_minor = int(
+            (Decimal(str(data.get("amount"))) * Decimal(100)).quantize(Decimal("1"))
+        )
+    except (InvalidOperation, TypeError, ValueError):
+        raise web.HTTPBadRequest(text="Invalid payment amount")
+    callback_currency = str(data.get("currency") or "").upper()
+    if callback_currency != "RUB":
+        raise web.HTTPBadRequest(text="Unexpected payment currency")
+
+    user_id = None
+    order_ids = []
+    amount_minor = None
+    newly_confirmed = False
+    async with db.acquire() as conn:
+        async with conn.transaction():
+            payment = await conn.fetchrow("""
+                SELECT id, order_id, user_id, amount_minor, currency,
+                       status, provider_transaction_id
+                FROM payment_transactions
+                WHERE provider_code='platega' AND external_reference=$1
+                FOR UPDATE
+            """, payment_group)
+            if not payment:
+                raise web.HTTPNotFound(text="Payment reference not found")
+            if payment["provider_transaction_id"] and not hmac.compare_digest(
+                str(payment["provider_transaction_id"]), provider_tx_id
+            ):
+                raise web.HTTPConflict(text="Provider transaction does not match")
+            if int(payment["amount_minor"]) != callback_amount_minor:
+                raise web.HTTPConflict(text="Payment amount mismatch")
+            if payment["currency"] != callback_currency:
+                raise web.HTTPConflict(text="Payment currency mismatch")
+
+            if payment["status"] not in ("confirmed", "paid"):
+                await conn.execute("""
+                    UPDATE payment_transactions
+                    SET status='confirmed', provider_transaction_id=$1, updated_at=NOW()
+                    WHERE id=$2
+                """, provider_tx_id, payment["id"])
+                updated = await conn.fetch("""
+                    UPDATE orders SET status='paid', updated_at=NOW()
+                    WHERE payment_group_id=$1
+                      AND user_id=$2
+                      AND status IN ('new','invoice_sent','pending','pending_payment')
+                    RETURNING id, amount_minor, currency
+                """, payment_group, payment["user_id"])
+                order_ids = [int(row["id"]) for row in updated]
+                user_id = int(payment["user_id"])
+                amount_minor = int(payment["amount_minor"])
+                newly_confirmed = True
+                await ensure_customer_profile(conn, user_id)
+                points = amount_minor // 10000
+                if points > 0:
+                    # One reward entry per payment group; the first order is the anchor.
+                    await conn.execute("""
+                        INSERT INTO loyalty_ledger(user_id, order_id, points_delta, reason)
+                        VALUES($1,$2,$3,'purchase_reward')
+                        ON CONFLICT DO NOTHING
+                    """, user_id, payment["order_id"], points)
+                await conn.execute("""
+                    INSERT INTO audit_log(actor_id, action, details)
+                    VALUES($1,'platega_payment_confirmed',$2::jsonb)
+                """, user_id, json.dumps({
+                    "payment_group": payment_group,
+                    "provider_transaction_id": provider_tx_id,
+                    "amount_minor": amount_minor,
+                    "order_ids": order_ids,
+                }))
+            else:
+                user_id = int(payment["user_id"])
+                amount_minor = int(payment["amount_minor"])
+
+    if newly_confirmed:
+        try:
+            await bot.send_message(
+                user_id,
+                f"✅ <b>Оплата NEXORA прошла успешно!</b>\n"
+                f"Сумма: <b>{format_price(amount_minor, 'RUB')}</b>\n"
+                f"Заказы: {', '.join('#'+str(x) for x in order_ids)}",
+                parse_mode="HTML",
+            )
+        except Exception:
+            logger.exception("Could not send Platega success notification to customer %s", user_id)
+        for admin_id in ADMIN_IDS:
+            try:
+                await bot.send_message(
+                    admin_id,
+                    f"💳 Platega: подтверждена оплата NEXORA\n"
+                    f"Сумма: {format_price(amount_minor, 'RUB')}\n"
+                    f"Покупатель Telegram ID: {user_id}\n"
+                    f"Заказы: {', '.join('#'+str(x) for x in order_ids)}\n"
+                    f"Платёж Platega: {provider_tx_id}",
+                )
+            except Exception:
+                logger.exception("Could not notify admin %s about Platega payment", admin_id)
+
+    return web.json_response({"ok": True, "confirmed": True, "duplicate": not newly_confirmed})
+
+
 async def get_my_demo_payments(request):
     user = verify_telegram_user(request)
     async with db.acquire() as conn:
@@ -4859,6 +5194,8 @@ def create_app():
     app.router.add_get("/api/products", get_products)
     app.router.add_post("/api/orders", create_order)
     app.router.add_post("/api/orders/bulk", create_bulk_orders)
+    app.router.add_post("/api/checkout/platega", create_platega_checkout)
+    app.router.add_post("/api/webhooks/platega", platega_webhook)
     app.router.add_get("/api/orders", get_my_orders)
     app.router.add_get("/api/profile", get_my_profile)
     app.router.add_post("/api/steam/connect", start_steam_auth)
