@@ -4220,7 +4220,7 @@ async def create_platega_checkout(request):
         timeout = aiohttp.ClientTimeout(total=25)
         async with aiohttp.ClientSession(timeout=timeout) as session:
             async with session.post(
-                f"{PLATEGA_API_BASE}/v2/transaction/process",
+                f"{PLATEGA_API_BASE}/transaction/process",
                 json=payload,
                 headers=headers,
             ) as response:
@@ -5276,7 +5276,11 @@ def create_app():
 
     # Static Mini Apps
     async def index_handler(request):
-        return web.FileResponse("static/index.html")
+        response = web.FileResponse("static/index.html")
+        response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
+        response.headers["Pragma"] = "no-cache"
+        response.headers["Expires"] = "0"
+        return response
 
     async def cases_page_handler(request):
         return web.FileResponse("static/cases.html")
