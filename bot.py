@@ -43,7 +43,7 @@ TELEBOTLY_PAY_KEY = os.getenv("TELEBOTLY_PAY_KEY", "").strip()
 TELEBOTLY_WEBHOOK_SECRET = os.getenv("TELEBOTLY_WEBHOOK_SECRET", "").strip()
 TELEBOTLY_API_BASE = "https://api.telebotly.app/v1"
 PLATEGA_MERCHANT_ID = os.getenv("PLATEGA_MERCHANT_ID", "").strip()
-PLATEGA_SECRET = (os.getenv("PLATEGA_SECRET") or os.getenv("PLATEGA_API_KEY") or "").strip()
+PLATEGA_SECRET = (os.getenv("PLATEGA_SECRET") or os.getenv("PLATEGA_API_SECRET") or os.getenv("PLATEGA_API_KEY") or "").strip()
 PLATEGA_API_BASE = os.getenv("PLATEGA_API_BASE", "https://api.payplatform.cc").rstrip("/")
 logger.info("Platega configuration: merchant_id=%s secret_configured=%s api_base=%s", bool(PLATEGA_MERCHANT_ID), bool(PLATEGA_SECRET), PLATEGA_API_BASE)
 CS2SELL_WEBHOOK_SECRET = os.getenv("CS2SELL_WEBHOOK_SECRET", "").strip()
