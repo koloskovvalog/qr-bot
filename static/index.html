@@ -738,7 +738,7 @@ main{max-width:1120px!important}
 .product-detail-bottom{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:22px 0 12px}.product-detail-bottom strong{font-size:23px;color:var(--gold2)}
 .product-detail-note{display:block;color:var(--muted);font-size:11px;line-height:1.5}
 @media(min-width:650px){.product-detail-modal{place-items:center}.product-detail-panel{border-radius:26px}}
-</style>
+.payment-confirmed-banner{display:flex;align-items:center;gap:12px;padding:15px;margin:0 0 12px;border:1px solid #397c58;border-radius:14px;background:linear-gradient(120deg,#153324,#111b15);color:#eafff0}.payment-confirmed-icon{width:34px;height:34px;flex:0 0 34px;border-radius:50%;display:grid;place-items:center;background:#245c3d;color:#a8f0bf;font-size:21px;font-weight:900}.payment-confirmed-banner strong{display:block;font-size:14px}.payment-confirmed-banner small{display:block;margin-top:4px;color:#b5d8c0;font-size:11px;line-height:1.4}</style>
 </head>
 <body><main>
 <header class="top"><div class="brand">NEX<span>ORA</span></div><div class="pill">DIGITAL GOODS · STORE</div></header>
@@ -1070,8 +1070,10 @@ function openProductDetail(id){const p=products.find(x=>Number(x.id)===Number(id
 function closeProductDetail(){$("productDetailModal").hidden=true;activeDetailProductId=null}
 document.querySelectorAll("[data-detail-close]").forEach(el=>el.addEventListener("click",closeProductDetail));
 $("productDetailAdd").onclick=()=>{if(activeDetailProductId!==null){addCart(activeDetailProductId);$("productDetailAdd").textContent="Добавлено ✓"}};
-function orderStatusLabel(status){return ({created:"Создан",pending:"Ожидает оплаты",pending_payment:"Ожидает оплаты",invoice_sent:"Счёт отправлен",paid:"Оплачен",delivered:"Выдан",cancelled:"Отменён",refunded:"Возвращён"})[status]||status}
-async function showOrders(){try{const d=await api("/api/orders");if(!d.items.length){$("orders").innerHTML='<div class="empty">Заказов пока нет.</div>';return}$("orders").innerHTML=d.items.map(o=>'<article class="purchase-row"><div class="purchase-product"><span class="purchase-icon">✦</span><div><strong>'+esc(o.product_title)+'</strong><small>Заказ #'+o.id+'</small></div></div><strong class="purchase-amount">'+money(o.amount_minor,o.currency)+'</strong><span class="purchase-status status-'+esc(o.status)+'">'+esc(orderStatusLabel(o.status))+'</span><div class="purchase-date">'+new Date(o.created_at).toLocaleDateString("ru-RU")+'</div></article>').join("")}catch(e){$("orders").innerHTML='<div class="empty">Не удалось загрузить заказы. Откройте Mini App из Telegram.</div>'}}
+function orderStatusLabel(status){return ({created:"Создан",pending:"Ожидает оплаты",pending_payment:"Ожидает оплаты",invoice_sent:"Ожидает оплаты",paid:"Оплата прошла",delivered:"Оплачен · выдан",cancelled:"Отменён",refunded:"Возвращён"})[status]||status}
+let ordersPollTimer=null,ordersPollBusy=false,ordersHavePending=false;
+async function showOrders(){if(ordersPollBusy)return;ordersPollBusy=true;try{const d=await api("/api/orders");const items=d.items||[];ordersHavePending=items.some(o=>["new","created","pending","pending_payment","invoice_sent"].includes(o.status));const paid=items.filter(o=>["paid","delivered"].includes(o.status));const success=paid.length?'<div class="payment-confirmed-banner"><span class="payment-confirmed-icon">✓</span><div><strong>Оплата прошла успешно!</strong><small>Подтверждённые платежи отображаются здесь автоматически</small></div></div>':"";if(!items.length){$("orders").innerHTML='<div class="empty">Заказов пока нет.</div>';return}$("orders").innerHTML=success+items.map(o=>'<article class="purchase-row"><div class="purchase-product"><span class="purchase-icon">✦</span><div><strong>'+esc(o.product_title)+'</strong><small>Заказ #'+o.id+'</small></div></div><strong class="purchase-amount">'+money(o.amount_minor,o.currency)+'</strong><span class="purchase-status status-'+esc(o.status)+'">'+esc(orderStatusLabel(o.status))+'</span><div class="purchase-date">'+new Date(o.created_at).toLocaleDateString("ru-RU")+'</div></article>').join("")}catch(e){$("orders").innerHTML='<div class="empty">Не удалось загрузить заказы. Откройте Mini App из Telegram.</div>'}finally{ordersPollBusy=false}}
+function startOrdersPolling(){if(ordersPollTimer)return;ordersPollTimer=setInterval(()=>{if(ordersHavePending&&!$("ordersView").hidden)showOrders()},5000)}
 let casesData=[];
 let homeCasePendingId=null,casesLoadedAt=0,casesLoadPromise=null;
 async function loadHomeCaseHighlights(){
@@ -1509,6 +1511,6 @@ document.body.classList.add("digital-store");
 $("walletTopupBtn").onclick=openWalletTopup;$("walletTopupClose").onclick=closeWalletTopup;$("walletTopupPay").onclick=submitWalletTopup;
 document.querySelectorAll("[data-topup-amount]").forEach(b=>b.onclick=()=>{$("walletTopupCustom").value=(Number(b.dataset.topupAmount)/100).toString();document.querySelectorAll("[data-topup-amount]").forEach(x=>x.classList.toggle("active",x===b))});
 $("walletTopupModal").addEventListener("click",e=>{if(e.target.id==="walletTopupModal")closeWalletTopup()});
-loadProducts();if(initData)showOrders();
+loadProducts();if(initData){showOrders();startOrdersPolling()}
 </script>
 </body></html>
