@@ -4270,14 +4270,30 @@ async def create_platega_checkout(request):
             WHERE external_reference=$2 AND provider_code='platega'
         """, str(provider_tx_id), payment_group)
 
+    # Send the real checkout URL to the customer's Telegram chat as a
+    # clickable inline button. A cart may contain several separate order IDs.
+    order_numbers = ", ".join(f"№{item['order_id']}" for item in created_orders)
+    payment_button_label = (
+        f"Оплатить заказ №{created_orders[0]['order_id']}"
+        if len(created_orders) == 1
+        else f"Оплатить заказы ({len(created_orders)})"
+    )
+    payment_keyboard = InlineKeyboardMarkup(inline_keyboard=[[
+        InlineKeyboardButton(text=payment_button_label, url=payment_url)
+    ]])
     try:
         await bot.send_message(
             user["id"],
-            f"🧾 Заказ NEXORA создан. К оплате: {format_price(total_minor, 'RUB')}.\n"
-            f"Количество позиций: {len(created_orders)}.\nПосле оплаты заказ обновится автоматически.",
+            f"🧾 <b>Оплата заказа {order_numbers}</b>\n"
+            f"К оплате: <b>{format_price(total_minor, 'RUB')}</b>.\n"
+            f"Количество товаров: {len(created_orders)}.\n"
+            "Нажмите кнопку ниже, чтобы перейти к оплате. "
+            "После подтверждения платежа статус заказа обновится автоматически.",
+            reply_markup=payment_keyboard,
+            parse_mode="HTML",
         )
     except Exception:
-        logger.exception("Could not notify NEXORA customer about payment link")
+        logger.exception("Could not send NEXORA payment link to customer %s", user["id"])
 
     return web.json_response({
         "ok": True,
