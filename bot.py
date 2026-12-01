@@ -4286,11 +4286,10 @@ async def create_platega_checkout(request):
     try:
         await bot.send_message(
             user["id"],
-            f"🧾 <b>Оплата заказа {order_numbers}</b>\n"
-            f"К оплате: <b>{format_price(total_minor, 'RUB')}</b>.\n"
-            f"Количество товаров: {len(created_orders)}.\n"
-            "Нажмите кнопку ниже, чтобы перейти к оплате. "
-            "После подтверждения платежа статус заказа обновится автоматически.",
+            f"🧾 <b>Заказ NEXORA создан.</b> К оплате: <b>{format_price(total_minor, 'RUB')}</b>.\n"
+            f"Количество позиций: {len(created_orders)}.\n"
+            f'Ссылка на оплату: <a href="{html.escape(str(payment_url), quote=True)}">Оплатить заказ {order_numbers}</a>.\n'
+            "После оплаты заказ обновится автоматически.",
             reply_markup=payment_keyboard,
             parse_mode="HTML",
         )
