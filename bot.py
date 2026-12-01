@@ -207,7 +207,9 @@ async def init_db():
                 );
 
                 ALTER TABLE payment_transactions
-                    ADD COLUMN IF NOT EXISTS provider_transaction_id TEXT;
+                    ADD COLUMN IF NOT EXISTS provider_transaction_id TEXT,
+                    ADD COLUMN IF NOT EXISTS payment_url TEXT,
+                    ADD COLUMN IF NOT EXISTS expires_at TIMESTAMPTZ;
                 CREATE UNIQUE INDEX IF NOT EXISTS payment_provider_transaction_unique
                     ON payment_transactions(provider_transaction_id)
                     WHERE provider_transaction_id IS NOT NULL;
@@ -3255,23 +3257,42 @@ async def get_my_orders(request):
     user = verify_telegram_user(request)
 
     async with db.acquire() as conn:
-        rows = await conn.fetch(
-            """
-            SELECT
-                id,
-                product_title,
-                amount_minor,
-                currency,
-                status,
-                created_at,
-                created_at + INTERVAL '30 minutes' AS expires_at
-            FROM orders
-            WHERE user_id = $1
-            ORDER BY id DESC
-            LIMIT 50
-            """,
-            user["id"],
-        )
+        async with conn.transaction():
+            # Expire only locally overdue, still-unconfirmed Platega orders.
+            # A late but authenticated CONFIRMED callback is still accepted below.
+            await conn.execute("""
+                UPDATE orders o
+                SET status='expired', updated_at=NOW()
+                WHERE o.user_id=$1
+                  AND o.status IN ('new','invoice_sent','pending','pending_payment')
+                  AND EXISTS (
+                      SELECT 1 FROM payment_transactions pt
+                      WHERE pt.external_reference=o.payment_group_id
+                        AND pt.provider_code='platega'
+                        AND pt.status NOT IN ('confirmed','paid')
+                        AND COALESCE(pt.expires_at, pt.created_at + INTERVAL '30 minutes') <= NOW()
+                  )
+            """, user["id"])
+            rows = await conn.fetch(
+                """
+                SELECT
+                    o.id,
+                    o.product_title,
+                    o.amount_minor,
+                    o.currency,
+                    o.status,
+                    o.created_at,
+                    COALESCE(pt.expires_at, o.created_at + INTERVAL '30 minutes') AS expires_at
+                FROM orders o
+                LEFT JOIN payment_transactions pt
+                  ON pt.external_reference=o.payment_group_id
+                 AND pt.provider_code='platega'
+                WHERE o.user_id = $1
+                ORDER BY o.id DESC
+                LIMIT 50
+                """,
+                user["id"],
+            )
 
     items = []
 
@@ -4182,9 +4203,9 @@ async def create_platega_checkout(request):
             await conn.execute("""
                 INSERT INTO payment_transactions(
                     order_id, user_id, provider_code, amount_minor, currency,
-                    status, external_reference
+                    status, external_reference, expires_at
                 )
-                VALUES($1,$2,'platega',$3,'RUB','creating',$4)
+                VALUES($1,$2,'platega',$3,'RUB','creating',$4,NOW()+INTERVAL '30 minutes')
             """, first_order_id, user["id"], total_minor, payment_group)
             await conn.execute("""
                 INSERT INTO audit_log(actor_id, action, details)
@@ -4269,9 +4290,9 @@ async def create_platega_checkout(request):
     async with db.acquire() as conn:
         await conn.execute("""
             UPDATE payment_transactions
-            SET status='pending', provider_transaction_id=$1, updated_at=NOW()
-            WHERE external_reference=$2 AND provider_code='platega'
-        """, str(provider_tx_id), payment_group)
+            SET status='pending', provider_transaction_id=$1, payment_url=$2, updated_at=NOW()
+            WHERE external_reference=$3 AND provider_code='platega'
+        """, str(provider_tx_id), str(payment_url), payment_group)
 
     # Send the real checkout URL to the customer's Telegram chat as a
     # clickable inline button. A cart may contain several separate order IDs.
@@ -4289,6 +4310,7 @@ async def create_platega_checkout(request):
             user["id"],
             f"🧾 <b>Заказ NEXORA создан.</b> К оплате: <b>{format_price(total_minor, 'RUB')}</b>.\n"
             f"Количество позиций: {len(created_orders)}.\n"
+            f"Время на оплату: <b>30 минут</b>.\n"
             f'Ссылка на оплату: <a href="{html.escape(str(payment_url), quote=True)}">Оплатить заказ {order_numbers}</a>.\n'
             "После оплаты заказ обновится автоматически.",
             reply_markup=payment_keyboard,
@@ -4296,6 +4318,20 @@ async def create_platega_checkout(request):
         )
     except Exception:
         logger.exception("Could not send NEXORA payment link to customer %s", user["id"])
+
+    for admin_id in ADMIN_IDS:
+        try:
+            await bot.send_message(
+                admin_id,
+                "🛒 Создан новый заказ NEXORA\n"
+                f"Сумма: {format_price(total_minor, 'RUB')}\n"
+                f"Покупатель Telegram ID: {user['id']}\n"
+                f"Username: @{user.get('username') or 'не указан'}\n"
+                f"Заказы: {order_numbers}\n"
+                "Статус: ожидает оплаты · срок 30 минут",
+            )
+        except Exception:
+            logger.exception("Could not notify admin %s about new NEXORA order", admin_id)
 
     return web.json_response({
         "ok": True,
@@ -4385,7 +4421,7 @@ async def platega_webhook(request):
                     UPDATE orders SET status='paid', updated_at=NOW()
                     WHERE payment_group_id=$1
                       AND user_id=$2
-                      AND status IN ('new','invoice_sent','pending','pending_payment')
+                      AND status IN ('new','invoice_sent','pending','pending_payment','expired')
                     RETURNING id, amount_minor, currency
                 """, payment_group, payment["user_id"])
                 order_ids = [int(row["id"]) for row in updated]
