@@ -3262,7 +3262,8 @@ async def get_my_orders(request):
                 amount_minor,
                 currency,
                 status,
-                created_at
+                created_at,
+                created_at + INTERVAL '30 minutes' AS expires_at
             FROM orders
             WHERE user_id = $1
             ORDER BY id DESC
@@ -3276,6 +3277,7 @@ async def get_my_orders(request):
     for row in rows:
         item = dict(row)
         item["created_at"] = row["created_at"].isoformat()
+        item["expires_at"] = row["expires_at"].isoformat()
         item["amount"] = int(item["amount_minor"] or 0) / 100
         items.append(item)
 
