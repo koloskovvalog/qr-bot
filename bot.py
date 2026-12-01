@@ -1,5 +1,6 @@
 import asyncio
 import hashlib
+import html
 import hmac
 import json
 import logging
