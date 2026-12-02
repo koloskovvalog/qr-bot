@@ -923,6 +923,27 @@ button:disabled{cursor:not-allowed!important;filter:saturate(.55)}
 
 body.cases-store .bottom-nav{grid-template-columns:repeat(6,minmax(0,1fr))!important}
 body.cases-store .bottom-nav button{font-size:8px;white-space:nowrap}
+
+/* CS2 IMAGE PASS — real item renders across the Mini App */
+.skin-card,.craft-view .craft-skin{position:relative;overflow:hidden;background:linear-gradient(155deg,#1b2632,#0d131b 78%);border:1px solid #2b3a49;box-shadow:0 8px 22px #0005}
+.skin-card img{height:132px;object-fit:contain;padding:7px;background:radial-gradient(ellipse at 50% 70%,#273b48 0,transparent 72%);filter:drop-shadow(0 8px 8px #0009)}
+.skin-image-placeholder{background:radial-gradient(circle at 50% 45%,#29404a,#111923);color:#c8f36b}
+.case-card-art{background:radial-gradient(ellipse at 50% 75%,#40504b 0,#1b2429 52%,#111820 85%)}
+.case-card-art img,.home-case-card img{object-fit:contain;filter:drop-shadow(0 9px 10px #000a)}
+.case-preview-item img,.upgrade-source-card img{filter:drop-shadow(0 5px 6px #0009)}
+.craft-view .craft-skin-grid{max-height:560px;overflow:auto;overscroll-behavior:contain;padding:2px 3px 8px}
+.craft-view .craft-skin{min-width:0;border-radius:13px}
+.craft-view .craft-skin-art{height:118px;background:radial-gradient(ellipse,#344953 0,transparent 72%);padding:7px}
+.craft-view .craft-skin-art img{width:100%;height:100%;object-fit:contain;filter:drop-shadow(0 8px 7px #000b)}
+.craft-view .craft-skin-copy{font-size:11px;line-height:1.35;min-height:60px}
+.craft-view .craft-skin-copy strong{font-size:12px}
+.craft-view .craft-skin-copy b{font-size:11px}
+.craft-view .craft-catalog-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:12px}
+.craft-view .craft-catalog-head h3{margin:0}
+.craft-view .craft-catalog-count{font-size:10px;color:#a5e7e8;white-space:nowrap}
+.craft-view .craft-loading{padding:18px;text-align:center;color:#a5b4b8;font-size:12px}
+.craft-view .craft-slot img{width:40px;height:40px;object-fit:contain;flex:none;filter:drop-shadow(0 3px 4px #0009)}
+@media(max-width:520px){.skin-card img{height:105px}.craft-view .craft-skin-art{height:104px}}
 </style>
 </head>
 <body><main>
@@ -1008,7 +1029,7 @@ body.cases-store .bottom-nav button{font-size:8px;white-space:nowrap}
  <div class="craft-parts" id="craftParts"></div>
  <div class="craft-controls"><select class="craft-select" id="craftWeapon" aria-label="Выбор оружия"><option>AK-47</option><option>GLOCK-18</option><option>M4A1-S</option><option>AWP</option><option>USP-S</option></select><label class="craft-fast"><input type="checkbox" id="craftFast"> Быстрый режим</label></div>
  <div class="craft-claim"><button id="craftClaim" disabled>◉ &nbsp; Забрать<small id="craftClaimHint">Открой ещё 3 части</small></button></div>
- <div class="craft-catalog"><h3>Возможные полные скины</h3><div class="craft-skin-grid" id="craftSkinGrid"></div></div>
+ <div class="craft-catalog"><div class="craft-catalog-head"><h3>Возможные полные скины</h3><span class="craft-catalog-count" id="craftCatalogCount">Загрузка каталога…</span></div><div class="craft-skin-grid" id="craftSkinGrid"><div class="craft-loading">Загружаем изображения CS2…</div></div></div>
  <p class="craft-note">Тестовый режим: баллы, выпадения и каталог демонстрационные. Реальный баланс, списание, сохранение сборок и выдача предметов пока не подключены.</p>
 </section>
 <section id="profileView" hidden>
@@ -1713,15 +1734,7 @@ async function loadLiveDrops(force=false){
 
 
 /* Skinity-like 3-piece weapon crafting — front-end test mode only */
-const craftCatalog=[
- {name:"Неонуар",weapon:"GLOCK-18",price:"1 250 ₽",id:"neo",colors:["#d748a9","#252b45","#bce9e7"]},
- {name:"Убийственный повстанец",weapon:"GLOCK-18",price:"980 ₽",id:"rebel",colors:["#d6c5a1","#343b40","#f2e8d2"]},
- {name:"Redline",weapon:"AK-47",price:"2 450 ₽",id:"redline",colors:["#c73d3d","#252b2e","#bfc5c7"]},
- {name:"Vulcan",weapon:"AK-47",price:"4 800 ₽",id:"vulcan",colors:["#4776a8","#d7e1e8","#293b4a"]},
- {name:"Asiimov",weapon:"AWP",price:"5 200 ₽",id:"asiimov",colors:["#e8e4d8","#df783c","#292d36"]},
- {name:"Printstream",weapon:"M4A1-S",price:"3 100 ₽",id:"print",colors:["#e8e8e0","#15191d","#8de4e4"]},
- {name:"Kill Confirmed",weapon:"USP-S",price:"2 900 ₽",id:"kill",colors:["#c13d4c","#252a31","#e4d6bb"]}
-];
+let craftCatalog=[];
 const craftDefs=[
  {name:"Ствол",icon:"⚒",cost:50,shape:'<path d="M12 32h126v20H12zM22 22h23v10H22zM118 20h15v12h-15z"/>'},
  {name:"Корпус",icon:"▣",cost:25,shape:'<path d="M25 14h90v24l18 13-9 27H30L18 60z"/>'},
@@ -1746,17 +1759,24 @@ function craftRender(){
 }
 function craftSpin(i){
  if(craftClaimed)return;const def=craftDefs[i];if(craftPoints<def.cost){craftToast("Недостаточно демо-баллов");return}
- craftPoints-=def.cost;const weapon=$("craftWeapon").value,items=craftCatalog.filter(x=>x.weapon===weapon);
- const pool=items.length?items:craftCatalog;const pick=pool[Math.floor(Math.random()*pool.length)];
+ craftPoints-=def.cost;const weapon=$("craftWeapon").value,items=craftCatalog.filter(x=>String(x.weapon||"").toLowerCase()===weapon.toLowerCase());
+ const pool=items.length?items:craftCatalog;if(!pool.length){craftPoints+=def.cost;craftRender();craftToast("Каталог скинов пока не загрузился. Попробуй ещё раз.");return}const pick=pool[Math.floor(Math.random()*pool.length)];
  const fast=$("craftFast").checked,button=$("craftParts").querySelector('[data-craft-roll="'+i+'"]');
  if(!fast&&button){button.disabled=true;button.textContent="⟳ Прокрутка…"}
  setTimeout(()=>{craftRolls[i]={...pick,part:def.name};craftRender();craftToast(def.name+": выпал фрагмент «"+pick.name+"»")},fast?80:650);
  craftRender();
 }
-function craftInitCatalog(){
+async function craftInitCatalog(){
  const root=$("craftSkinGrid");if(!root)return;const weapon=$("craftWeapon").value;
- root.innerHTML=craftCatalog.filter(x=>x.weapon===weapon).map(s=>'<article class="craft-skin"><div class="craft-skin-art">'+craftGunSvg(s.colors)+'</div><div class="craft-skin-copy"><strong>'+s.weapon+'</strong>'+s.name+'<b>'+s.price+'</b></div></article>').join("");
- if(!root.innerHTML)root.innerHTML='<div class="empty">Каталог для этого оружия пока пуст.</div>';
+ root.innerHTML='<div class="craft-loading">Загружаем реальные изображения скинов…</div>';
+ $("craftCatalogCount").textContent="Загрузка…";
+ try{
+  const pages=await Promise.all([0,1].map(page=>api("/api/cs2/skins?"+new URLSearchParams({q:weapon,page:String(page),limit:"40",sort:"name"}))));
+  craftCatalog=pages.flatMap(x=>x.items||[]).filter(x=>String(x.weapon||"").toLowerCase()===weapon.toLowerCase());
+  const count=craftCatalog.length;
+  $("craftCatalogCount").textContent=count+" вариантов";
+  root.innerHTML=count?craftCatalog.map(s=>'<article class="craft-skin"><div class="craft-skin-art">'+(s.image_url?'<img src="'+esc(s.image_url)+'" alt="'+esc(s.name)+'" loading="lazy" decoding="async" onerror="this.hidden=true;this.parentElement.classList.add(\'no-image\')">':'<span class="craft-loading">CS2</span>')+'</div><div class="craft-skin-copy"><strong>'+esc(s.weapon||weapon)+'</strong>'+esc(s.base_name||s.name)+(s.wear?' · '+esc(s.wear):'')+'<b>'+(s.steam_lowest_price?esc(s.steam_lowest_price):'Цена уточняется')+'</b></div></article>').join(""):'<div class="craft-loading">Для этого оружия пока нет вариантов.</div>';
+ }catch(e){craftCatalog=[];$("craftCatalogCount").textContent="Каталог недоступен";root.innerHTML='<div class="craft-loading">Не удалось загрузить каталог. '+esc(e.message)+'</div>'}
 }
 function initCraftingView(){if(!craftInitialized){craftInitialized=true;$("craftWeapon").onchange=()=>{craftRolls=[null,null,null];craftClaimed=false;craftRender();craftInitCatalog()};$("craftClaim").onclick=()=>{if(craftRolls.every(Boolean)&&craftMatchCount()===3&&!craftClaimed){craftClaimed=true;craftRender();craftToast("Сборка "+craftRolls[0].name+" зафиксирована в демо-режиме")}}}craftRender();craftInitCatalog()}
 
