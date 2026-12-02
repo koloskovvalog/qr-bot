@@ -1747,7 +1747,7 @@ function craftToast(msg){if(typeof toast==="function")toast(msg);else alert(msg)
 function craftRender(){
  const root=$("craftParts");if(!root)return;root.innerHTML="";
  craftDefs.forEach((p,i)=>{const r=craftRolls[i],el=document.createElement("article");el.className="craft-part";
- el.innerHTML='<div class="craft-part-name"><span>'+p.icon+'</span>'+p.name.toUpperCase()+'</div><div class="craft-part-art"><svg viewBox="0 0 150 100">'+p.shape+'</svg></div><div class="craft-slot"><div class="craft-thumb">'+(r?"✓":"")+'</div><div class="craft-slot-copy"><strong>'+(r?r.name:"Пусто")+'</strong>'+(r?r.weapon:"—")+'</div><div class="craft-slot-mark">'+(r?"✓":"—")+'</div></div><button class="craft-spin" data-craft-roll="'+i+'" '+(craftClaimed?"disabled":"")+'><div>⟲ &nbsp; Крутить</div><div class="craft-cost">◉ '+p.cost+'</div></button>';
+ el.innerHTML='<div class="craft-part-name"><span>'+p.icon+'</span>'+p.name.toUpperCase()+'</div><div class="craft-part-art"><svg viewBox="0 0 150 100">'+p.shape+'</svg></div><div class="craft-slot">'+(r&&r.image_url?'<img src="'+esc(r.image_url)+'" alt="" loading="lazy" onerror="this.hidden=true">':'<div class="craft-thumb">'+(r?"✓":"")+'</div>')+'<div class="craft-slot-copy"><strong>'+(r?esc(r.base_name||r.name):"Пусто")+'</strong>'+(r?esc(r.weapon):"—")+'</div><div class="craft-slot-mark">'+(r?"✓":"—")+'</div></div><button class="craft-spin" data-craft-roll="'+i+'" '+(craftClaimed?"disabled":"")+'><div>⟲ &nbsp; Крутить</div><div class="craft-cost">◉ '+p.cost+'</div></button>';
  root.appendChild(el);
  });
  root.querySelectorAll("[data-craft-roll]").forEach(b=>b.onclick=()=>craftSpin(Number(b.dataset.craftRoll)));
