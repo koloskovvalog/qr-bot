@@ -920,6 +920,9 @@ button:disabled{cursor:not-allowed!important;filter:saturate(.55)}
 .craft-view .craft-catalog{margin-top:42px;padding:15px;border:1px solid #25373a;border-radius:16px;background:#0d1416}.craft-view .craft-catalog h3{margin:0 0 13px;font-size:18px}.craft-view .craft-skin-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.craft-view .craft-skin{overflow:hidden;border:1px solid #26373a;border-radius:11px;background:linear-gradient(155deg,#172326,#0c1315)}.craft-view .craft-skin-art{height:105px;display:grid;place-items:center;background:radial-gradient(ellipse,#34484b 0,transparent 70%)}.craft-view .craft-skin-art svg{width:95%;height:88px;filter:drop-shadow(0 7px 5px #000)}.craft-view .craft-skin-copy{text-align:center;padding:7px 5px 10px;color:#9aaeb0;font-size:12px}.craft-view .craft-skin-copy strong{display:block;color:#f0f7f7;font-size:13px}.craft-view .craft-skin-copy b{display:block;color:#67dce0;margin-top:4px}
 .craft-view .craft-note{color:#849497;font-size:11px;line-height:1.45;margin:12px 2px 0}
 @media(max-width:420px){.craft-view .craft-controls{gap:7px}.craft-view .craft-select{font-size:13px;padding:11px 8px}.craft-view .craft-fast{font-size:11px;gap:4px}.craft-view .craft-part-art{height:82px}.craft-view .craft-part-art svg{height:70px}.craft-view .craft-spin{min-height:76px}}
+
+body.cases-store .bottom-nav{grid-template-columns:repeat(6,minmax(0,1fr))!important}
+body.cases-store .bottom-nav button{font-size:8px;white-space:nowrap}
 </style>
 </head>
 <body><main>
@@ -1123,6 +1126,7 @@ button:disabled{cursor:not-allowed!important;filter:saturate(.55)}
  <button type="button" data-nav="catalog" class="active" aria-label="Главная"><span>⌂</span>Главная</button>
  <button type="button" data-nav="cases"><span>▣</span>Кейсы</button>
  <button type="button" data-nav="upgrade"><span>✦</span>Апгрейд</button>
+ <button type="button" data-nav="crafting"><span>⚒</span>Сборка</button>
  <button type="button" data-nav="inventory"><span>◇</span>Инвентарь</button>
  <button type="button" data-nav="profile"><span>♙</span>Профиль</button>
 </nav>
@@ -1756,7 +1760,7 @@ function craftInitCatalog(){
 }
 function initCraftingView(){if(!craftInitialized){craftInitialized=true;$("craftWeapon").onchange=()=>{craftRolls=[null,null,null];craftClaimed=false;craftRender();craftInitCatalog()};$("craftClaim").onclick=()=>{if(craftRolls.every(Boolean)&&craftMatchCount()===3&&!craftClaimed){craftClaimed=true;craftRender();craftToast("Сборка "+craftRolls[0].name+" зафиксирована в демо-режиме")}}}craftRender();craftInitCatalog()}
 
-function switchTab(t){$("profileView").hidden=t!=="profile";$("catalogView").hidden=t!=="catalog";$("dropsView").hidden=t!=="drops";$("skinsView").hidden=t!=="skins";$("ordersView").hidden=t!=="orders";$("casesView").hidden=t!=="cases";$("inventoryView").hidden=t!=="inventory";$("upgradeView").hidden=t!=="upgrade";$("craftingView").hidden=t!=="crafting";["catalog","skins","cases","drops","upgrade","orders","inventory","profile"].forEach(x=>{if($(x+"Tab"))$(x+"Tab").classList.toggle("active",t===x)});const activeNav=t==="skins"?"catalog":(t==="orders"?"profile":(t==="crafting"?"cases":t));document.querySelectorAll("[data-nav]").forEach(b=>b.classList.toggle("active",b.dataset.nav===activeNav));$("cartbar").hidden=t!=="catalog"||cart.size===0;if(t==="orders")showOrders();if(t==="drops")loadLiveDrops(true);if(t==="skins")loadSkinCatalog(true);if(t==="profile")loadProfile();if(t==="cases")loadCases();if(t==="inventory")showInventory();if(t==="upgrade")loadUpgradeView();if(t==="crafting")initCraftingView();window.scrollTo({top:0,behavior:"smooth"})}
+function switchTab(t){$("profileView").hidden=t!=="profile";$("catalogView").hidden=t!=="catalog";$("dropsView").hidden=t!=="drops";$("skinsView").hidden=t!=="skins";$("ordersView").hidden=t!=="orders";$("casesView").hidden=t!=="cases";$("inventoryView").hidden=t!=="inventory";$("upgradeView").hidden=t!=="upgrade";$("craftingView").hidden=t!=="crafting";["catalog","skins","cases","drops","upgrade","orders","inventory","profile"].forEach(x=>{if($(x+"Tab"))$(x+"Tab").classList.toggle("active",t===x)});const activeNav=t==="skins"?"catalog":(t==="orders"?"profile":t);document.querySelectorAll("[data-nav]").forEach(b=>b.classList.toggle("active",b.dataset.nav===activeNav));$("cartbar").hidden=t!=="catalog"||cart.size===0;if(t==="orders")showOrders();if(t==="drops")loadLiveDrops(true);if(t==="skins")loadSkinCatalog(true);if(t==="profile")loadProfile();if(t==="cases")loadCases();if(t==="inventory")showInventory();if(t==="upgrade")loadUpgradeView();if(t==="crafting")initCraftingView();window.scrollTo({top:0,behavior:"smooth"})}
 $("catalogTab").onclick=()=>switchTab("catalog");$("skinsTab").onclick=()=>switchTab("skins");$("casesTab").onclick=()=>switchTab("cases");$("ordersTab").onclick=()=>switchTab("orders");$("inventoryTab").onclick=()=>switchTab("inventory");$("upgradeTab").onclick=()=>switchTab("upgrade");$("doUpgrade").onclick=doUpgrade;initSkinCatalog();$("search").oninput=e=>{query=e.target.value.toLowerCase().trim();renderProducts()};$("checkout").onclick=checkout;
 $("clearCart").onclick=()=>{cart.clear();updateCart();renderProducts();toast("Корзина очищена")};
 document.body.classList.add("cases-store");
