@@ -5095,7 +5095,7 @@ async def cmd_start(message: types.Message):
     # The shop button is shown only when the public Mini App URL is configured.
     # Give the administrator a private Telegram chat menu button for the admin panel.
     # The global menu button remains the public store for all customers.
-    if is_admin(message.from_user.id):
+    if is_admin(message.from_user.id) and PUBLIC_BASE_URL:
         await bot.set_chat_menu_button(
             chat_id=message.chat.id,
             menu_button=MenuButtonWebApp(
@@ -5132,7 +5132,7 @@ async def cmd_start(message: types.Message):
             url="https://t.me/FrezzyBrezzy1",
         )
     ]])
-    if is_admin(message.from_user.id):
+    if is_admin(message.from_user.id) and PUBLIC_BASE_URL:
         buttons.append([
             InlineKeyboardButton(
                 text="⚙️ Админ-панель",
