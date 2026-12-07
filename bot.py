@@ -1910,7 +1910,7 @@ async def telebotly_webhook(request):
 # ROLLYPAY — NEXORA INTERNAL WALLET TOP-UPS
 # ============================================================
 
-ROLlyPAY_MIN_TOPUP_MINOR = 50000       # 500 RUB
+ROLLYPAY_MIN_TOPUP_MINOR = 50000       # 500 RUB
 ROLLYPAY_MAX_TOPUP_MINOR = 10000000    # 100,000 RUB
 
 
@@ -5044,6 +5044,8 @@ async def cmd_help(message: types.Message):
     await message.answer(
         "NEXORA — магазин цифровых товаров.\\n\\n"
         "/start — открыть магазин\\n"
+        "/balance — проверить внутренний баланс\\n"
+        "/topup 500 — пополнить баланс (от 500 до 100 000 ₽)\\n"
         "/help — помощь\\n\\n"
         "Поддержка: @FrezzyBrezzy1",
         reply_markup=keyboard,
