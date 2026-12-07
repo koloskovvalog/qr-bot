@@ -2082,7 +2082,17 @@ async def rollypay_webhook(request):
     except (UnicodeDecodeError, json.JSONDecodeError):
         raise web.HTTPBadRequest(text="Invalid RollyPay event JSON")
 
-    event_type = str(event.get("event_type") or "")
+    event_type = str(event.get("event_type") or "").strip()
+    # The dashboard's signed test-notification ping is not a payment and
+    # intentionally has no payment_id/order_id. Acknowledge it only when
+    # both the documented event type and test-mode header are present.
+    if (
+        event_type == "webhook.test"
+        and request.headers.get("X-Test-Mode", "").strip().lower() == "true"
+    ):
+        logger.info("RollyPay signed webhook test notification received")
+        return web.json_response({"ok": True, "test": True})
+
     payment_id = str(event.get("payment_id") or "").strip()
     order_id_raw = str(event.get("order_id") or "").strip()
     status = str(event.get("status") or "").lower()
