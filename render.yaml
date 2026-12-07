@@ -28,6 +28,15 @@ services:
       - key: PUBLIC_BASE_URL
         sync: false
 
+      - key: ROLLYPAY_API_KEY
+        sync: false
+
+      - key: ROLLYPAY_SIGNING_SECRET
+        sync: false
+
+      - key: ROLLYPAY_TEST_MODE
+        value: "false"
+
       - key: WEBHOOK_SECRET
         generateValue: true
 
