@@ -360,6 +360,8 @@ async def init_db():
                 ALTER TABLE cash_wallet_ledger
                     DROP CONSTRAINT IF EXISTS cash_wallet_ledger_amount_minor_check;
                 ALTER TABLE cash_wallet_ledger
+                    DROP CONSTRAINT IF EXISTS cash_wallet_ledger_nonzero_amount;
+                ALTER TABLE cash_wallet_ledger
                     ADD CONSTRAINT cash_wallet_ledger_nonzero_amount CHECK (amount_minor <> 0);
                 CREATE TABLE IF NOT EXISTS wallet_topups (
                     id BIGSERIAL PRIMARY KEY,
