@@ -43,6 +43,10 @@ CS2SELL_API_KEY = os.getenv("CS2SELL_API_KEY", "").strip()
 TELEBOTLY_PAY_KEY = os.getenv("TELEBOTLY_PAY_KEY", "").strip()
 TELEBOTLY_WEBHOOK_SECRET = os.getenv("TELEBOTLY_WEBHOOK_SECRET", "").strip()
 TELEBOTLY_API_BASE = "https://api.telebotly.app/v1"
+ROLLYPAY_API_KEY = os.getenv("ROLLYPAY_API_KEY", "").strip()
+ROLLYPAY_SIGNING_SECRET = os.getenv("ROLLYPAY_SIGNING_SECRET", "").strip()
+ROLLYPAY_API_BASE = os.getenv("ROLLYPAY_API_BASE", "https://rollypay.io").rstrip("/")
+ROLLYPAY_TEST_MODE = os.getenv("ROLLYPAY_TEST_MODE", "false").strip().lower() in {"1", "true", "yes", "on"}
 PLATEGA_MERCHANT_ID = os.getenv("PLATEGA_MERCHANT_ID", "").strip()
 PLATEGA_SECRET = (os.getenv("PLATEGA_SECRET") or os.getenv("PLATEGA_API_SECRET") or os.getenv("PLATEGA_API_KEY") or "").strip()
 PLATEGA_API_BASE = os.getenv("PLATEGA_API_BASE", "https://api.payplatform.cc").rstrip("/")
@@ -368,6 +372,14 @@ async def init_db():
                 CREATE INDEX IF NOT EXISTS idx_wallet_topups_user
                     ON wallet_topups(user_id, created_at DESC);
                 CREATE TABLE IF NOT EXISTS telebotly_webhook_events (
+                    event_id TEXT PRIMARY KEY,
+                    event_type TEXT NOT NULL,
+                    payload JSONB NOT NULL DEFAULT '{}'::jsonb,
+                    received_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+                    processed_at TIMESTAMPTZ
+                );
+
+                CREATE TABLE IF NOT EXISTS rollypay_webhook_events (
                     event_id TEXT PRIMARY KEY,
                     event_type TEXT NOT NULL,
                     payload JSONB NOT NULL DEFAULT '{}'::jsonb,
@@ -1890,6 +1902,376 @@ async def telebotly_webhook(request):
             """, event_id)
     return web.json_response({"ok": True, "credited": True})
 
+
+
+
+
+# ============================================================
+# ROLLYPAY — NEXORA INTERNAL WALLET TOP-UPS
+# ============================================================
+
+ROLlyPAY_MIN_TOPUP_MINOR = 50000       # 500 RUB
+ROLLYPAY_MAX_TOPUP_MINOR = 10000000    # 100,000 RUB
+
+
+async def create_rollypay_topup_for_user(user_id: int, amount_minor: int):
+    """Create one RollyPay payment and persist its reference before returning pay_url."""
+    if not ROLLYPAY_API_KEY or not ROLLYPAY_SIGNING_SECRET:
+        raise web.HTTPServiceUnavailable(
+            text="Пополнение временно недоступно: администратор не настроил RollyPay API."
+        )
+    if amount_minor < ROLLYPAY_MIN_TOPUP_MINOR or amount_minor > ROLLYPAY_MAX_TOPUP_MINOR:
+        raise web.HTTPBadRequest(text="Сумма пополнения должна быть от 500 до 100 000 ₽")
+
+    nonce = secrets.token_urlsafe(24)
+    async with db.acquire() as conn:
+        topup_id = await conn.fetchval("""
+            INSERT INTO wallet_topups(user_id, amount_minor, idempotency_key, livemode)
+            VALUES($1, $2, $3, $4) RETURNING id
+        """, user_id, amount_minor, "rollypay-" + secrets.token_urlsafe(24), not ROLLYPAY_TEST_MODE)
+
+    amount = f"{Decimal(amount_minor) / Decimal(100):.2f}"
+    payload = {
+        "amount": amount,
+        "payment_currency": "RUB",
+        "payment_method": "sbp",
+        "order_id": str(topup_id),
+        "description": f"Пополнение баланса NEXORA #{topup_id}",
+        "customer_id": str(user_id),
+        "metadata": {
+            "wallet_topup_id": str(topup_id),
+            "user_id": str(user_id),
+            "purpose": "nexora_internal_wallet"
+        }
+    }
+    if ROLLYPAY_TEST_MODE:
+        payload["test"] = True
+
+    timeout = aiohttp.ClientTimeout(total=25)
+    try:
+        async with aiohttp.ClientSession(timeout=timeout) as session:
+            async with session.post(
+                f"{ROLLYPAY_API_BASE}/api/v1/payments",
+                json=payload,
+                headers={
+                    "X-API-Key": ROLLYPAY_API_KEY,
+                    "X-Nonce": nonce,
+                    "Content-Type": "application/json",
+                },
+            ) as response:
+                result = await response.json(content_type=None)
+                if response.status not in {200, 201}:
+                    logger.warning(
+                        "RollyPay create payment rejected: HTTP %s response=%s",
+                        response.status, str(result)[:1000]
+                    )
+                    raise web.HTTPBadGateway(
+                        text=f"RollyPay отклонил создание платежа (HTTP {response.status}). Проверь API Key, кассу и доступность СБП."
+                    )
+    except web.HTTPException:
+        async with db.acquire() as conn:
+            await conn.execute(
+                "UPDATE wallet_topups SET status='failed', updated_at=NOW() WHERE id=$1",
+                topup_id,
+            )
+        raise
+    except (aiohttp.ClientError, asyncio.TimeoutError, ValueError) as exc:
+        logger.warning("RollyPay API request failed: %s", exc)
+        async with db.acquire() as conn:
+            await conn.execute(
+                "UPDATE wallet_topups SET status='failed', updated_at=NOW() WHERE id=$1",
+                topup_id,
+            )
+        raise web.HTTPBadGateway(text="Не удалось связаться с RollyPay")
+
+    payment_id = result.get("payment_id") or result.get("id")
+    payment_url = result.get("pay_url")
+    response_status = str(result.get("status") or "").lower()
+    if (
+        not payment_id
+        or not payment_url
+        or not str(payment_url).startswith("https://pay.rollypay.io/")
+        or response_status not in {"created", "pending", "processing"}
+    ):
+        logger.warning("RollyPay returned incomplete payment response: %s", str(result)[:1000])
+        async with db.acquire() as conn:
+            await conn.execute(
+                "UPDATE wallet_topups SET status='failed', updated_at=NOW() WHERE id=$1",
+                topup_id,
+            )
+        raise web.HTTPBadGateway(text="RollyPay вернул неполные данные платежа")
+
+    returned_amount = result.get("amount")
+    if returned_amount is not None:
+        try:
+            returned_minor = int((Decimal(str(returned_amount)) * 100).quantize(Decimal("1")))
+        except (InvalidOperation, ValueError, TypeError):
+            raise web.HTTPBadGateway(text="RollyPay вернул некорректную сумму платежа")
+        if returned_minor != amount_minor:
+            raise web.HTTPBadGateway(text="Сумма платежа в ответе RollyPay не совпала с суммой пополнения")
+    returned_currency = str(result.get("payment_currency") or result.get("currency") or "RUB").upper()
+    if returned_currency != "RUB":
+        raise web.HTTPBadGateway(text="RollyPay вернул неожиданную валюту платежа")
+
+    async with db.acquire() as conn:
+        await conn.execute("""
+            UPDATE wallet_topups
+            SET status='pending', provider_payment_id=$2, payment_url=$3, updated_at=NOW()
+            WHERE id=$1
+        """, topup_id, str(payment_id), str(payment_url))
+
+    return {
+        "ok": True,
+        "topup_id": topup_id,
+        "payment_id": str(payment_id),
+        "payment_url": str(payment_url),
+        "amount_minor": amount_minor,
+        "currency": "RUB",
+        "livemode": not ROLLYPAY_TEST_MODE,
+        "status": "pending",
+    }
+
+
+async def create_rollypay_topup(request):
+    user = verify_telegram_user(request)
+    try:
+        data = await request.json()
+        amount_minor = int(data.get("amount_minor"))
+    except (ValueError, TypeError, json.JSONDecodeError):
+        raise web.HTTPBadRequest(text="Укажи сумму пополнения в копейках")
+    result = await create_rollypay_topup_for_user(int(user["id"]), amount_minor)
+    return web.json_response(result)
+
+
+def verify_rollypay_signature(secret: str, headers, body: bytes) -> bool:
+    """RollyPay signs '<unix_timestamp>.<raw_body>' using HMAC-SHA256 hex."""
+    if not secret:
+        return False
+    timestamp = headers.get("X-Timestamp", "")
+    signature = headers.get("X-Signature", "")
+    try:
+        timestamp_int = int(timestamp)
+        if abs(time.time() - timestamp_int) > 300 or not signature:
+            return False
+        expected = hmac.new(
+            secret.encode("utf-8"),
+            timestamp.encode("ascii") + b"." + body,
+            hashlib.sha256,
+        ).hexdigest()
+        return hmac.compare_digest(expected, signature.strip().lower())
+    except (ValueError, TypeError, UnicodeEncodeError):
+        return False
+
+
+async def rollypay_webhook(request):
+    if not ROLLYPAY_SIGNING_SECRET:
+        raise web.HTTPServiceUnavailable(text="RollyPay webhook secret is not configured")
+    raw_body = await request.read()
+    if not verify_rollypay_signature(ROLLYPAY_SIGNING_SECRET, request.headers, raw_body):
+        raise web.HTTPUnauthorized(text="Invalid RollyPay signature")
+    try:
+        event = json.loads(raw_body.decode("utf-8"))
+    except (UnicodeDecodeError, json.JSONDecodeError):
+        raise web.HTTPBadRequest(text="Invalid RollyPay event JSON")
+
+    event_type = str(event.get("event_type") or "")
+    payment_id = str(event.get("payment_id") or "").strip()
+    order_id_raw = str(event.get("order_id") or "").strip()
+    status = str(event.get("status") or "").lower()
+    if not event_type or not payment_id or not order_id_raw:
+        raise web.HTTPBadRequest(text="RollyPay event is missing event_type, payment_id or order_id")
+    try:
+        topup_id = int(order_id_raw)
+    except ValueError:
+        raise web.HTTPBadRequest(text="Invalid RollyPay order_id")
+
+    # RollyPay's documented callback has no event UUID. A body hash is stable
+    # across retries and prevents the same callback from being credited twice.
+    event_id = hashlib.sha256(raw_body).hexdigest()
+    payment_minor = None
+    if status == "paid" and event_type == "payment.paid":
+        try:
+            payment_minor = int(
+                (Decimal(str(event.get("amount"))) * Decimal(100)).quantize(Decimal("1"))
+            )
+        except (InvalidOperation, TypeError, ValueError):
+            raise web.HTTPBadRequest(text="Invalid RollyPay payment amount")
+        if str(event.get("currency") or "").upper() != "RUB":
+            raise web.HTTPBadRequest(text="Unexpected RollyPay payment currency")
+
+    user_id = None
+    credited_amount = None
+    async with db.acquire() as conn:
+        async with conn.transaction():
+            inserted = await conn.fetchval("""
+                INSERT INTO rollypay_webhook_events(event_id, event_type, payload)
+                VALUES($1, $2, $3::jsonb)
+                ON CONFLICT(event_id) DO NOTHING RETURNING event_id
+            """, event_id, event_type, json.dumps(event))
+            if not inserted:
+                return web.json_response({"ok": True, "duplicate": True})
+
+            topup = await conn.fetchrow("""
+                SELECT id, user_id, amount_minor, currency, status,
+                       provider_payment_id, livemode
+                FROM wallet_topups WHERE id=$1 FOR UPDATE
+            """, topup_id)
+            if not topup or topup["provider_payment_id"] != payment_id:
+                raise web.HTTPBadRequest(text="RollyPay top-up reference does not match")
+            if bool(event.get("test", False)) == bool(topup["livemode"]):
+                raise web.HTTPBadRequest(text="RollyPay payment mode does not match top-up")
+
+            if status == "paid" and event_type == "payment.paid":
+                if payment_minor != int(topup["amount_minor"]) or topup["currency"] != "RUB":
+                    raise web.HTTPConflict(text="RollyPay payment amount does not match top-up")
+                if topup["status"] != "credited":
+                    await conn.execute("""
+                        INSERT INTO cash_wallet_accounts(user_id) VALUES($1)
+                        ON CONFLICT(user_id) DO NOTHING
+                    """, topup["user_id"])
+                    ledger_id = await conn.fetchval("""
+                        INSERT INTO cash_wallet_ledger(user_id, operation_id, amount_minor, currency, reason)
+                        VALUES($1, $2, $3, 'RUB', 'rollypay_topup')
+                        ON CONFLICT(operation_id) DO NOTHING RETURNING id
+                    """, topup["user_id"], "rollypay:" + payment_id, payment_minor)
+                    if ledger_id:
+                        await conn.execute("""
+                            UPDATE cash_wallet_accounts
+                            SET balance_minor=balance_minor+$2, updated_at=NOW()
+                            WHERE user_id=$1
+                        """, topup["user_id"], payment_minor)
+                    await conn.execute("""
+                        UPDATE wallet_topups SET status='credited', credited_at=NOW(), updated_at=NOW()
+                        WHERE id=$1
+                    """, topup_id)
+                    user_id = int(topup["user_id"])
+                    credited_amount = payment_minor
+            elif status in {"canceled", "expired", "refunded", "chargeback"}:
+                await conn.execute("""
+                    UPDATE wallet_topups SET status=$2, updated_at=NOW()
+                    WHERE id=$1 AND status <> 'credited'
+                """, topup_id, status)
+                if status in {"refunded", "chargeback"} and topup["status"] == "credited":
+                    logger.error(
+                        "RollyPay reported %s for already credited top-up %s; manual balance reconciliation required",
+                        status, topup_id
+                    )
+                    await conn.execute("""
+                        UPDATE wallet_topups SET status=$2, updated_at=NOW() WHERE id=$1
+                    """, topup_id, status)
+
+            await conn.execute("""
+                UPDATE rollypay_webhook_events SET processed_at=NOW() WHERE event_id=$1
+            """, event_id)
+
+    if user_id and credited_amount:
+        try:
+            await bot.send_message(
+                user_id,
+                "✅ Пополнение NEXORA успешно!\n"
+                f"На внутренний баланс зачислено {format_price(credited_amount, 'RUB')}.\n"
+                "Теперь баланс можно использовать для покупок в магазине."
+            )
+        except Exception:
+            logger.exception("Could not notify NEXORA customer about RollyPay top-up")
+
+    return web.json_response({"ok": True, "credited": bool(user_id)})
+
+
+async def get_rollypay_balance_for_user(user_id: int):
+    async with db.acquire() as conn:
+        await conn.execute("""
+            INSERT INTO cash_wallet_accounts(user_id) VALUES($1)
+            ON CONFLICT(user_id) DO NOTHING
+        """, user_id)
+        account = await conn.fetchrow(
+            "SELECT balance_minor FROM cash_wallet_accounts WHERE user_id=$1",
+            user_id,
+        )
+    return int(account["balance_minor"])
+
+
+def wallet_topup_keyboard():
+    return InlineKeyboardMarkup(inline_keyboard=[
+        [
+            InlineKeyboardButton(text="➕ 500 ₽", callback_data="wallet_topup:500"),
+            InlineKeyboardButton(text="➕ 1 000 ₽", callback_data="wallet_topup:1000"),
+        ],
+        [
+            InlineKeyboardButton(text="➕ 3 000 ₽", callback_data="wallet_topup:3000"),
+            InlineKeyboardButton(text="➕ 5 000 ₽", callback_data="wallet_topup:5000"),
+        ],
+    ])
+
+
+async def send_rollypay_invoice(message: types.Message, user_id: int, amount_minor: int):
+    try:
+        payment = await create_rollypay_topup_for_user(user_id, amount_minor)
+    except web.HTTPException as exc:
+        await message.answer(f"Не удалось создать пополнение: {exc.text}")
+        return
+    keyboard = InlineKeyboardMarkup(inline_keyboard=[[
+        InlineKeyboardButton(
+            text=f"💳 Оплатить {format_price(amount_minor, 'RUB')}",
+            url=payment["payment_url"],
+        )
+    ]])
+    await message.answer(
+        f"🧾 Пополнение NEXORA #{payment['topup_id']} создано.\n"
+        f"Сумма: {format_price(amount_minor, 'RUB')}.\n"
+        "После подтверждения RollyPay деньги автоматически поступят на внутренний баланс.",
+        reply_markup=keyboard,
+    )
+
+
+@dp.message(Command("balance"))
+async def cmd_balance(message: types.Message):
+    balance = await get_rollypay_balance_for_user(message.from_user.id)
+    await message.answer(
+        f"💰 Ваш внутренний баланс NEXORA: {format_price(balance, 'RUB')}.\n"
+        "Баланс предназначен только для покупок.",
+        reply_markup=wallet_topup_keyboard(),
+    )
+
+
+@dp.message(Command("topup"))
+async def cmd_topup(message: types.Message):
+    raw_amount = message.text.partition(" ")[2].strip().replace(",", ".")
+    if not raw_amount:
+        await message.answer(
+            "Укажите сумму пополнения командой:\n/topup 500\n\n"
+            "Минимум — 500 ₽, максимум — 100 000 ₽.",
+            reply_markup=wallet_topup_keyboard(),
+        )
+        return
+    try:
+        amount_minor = int((Decimal(raw_amount) * 100).quantize(Decimal("1")))
+    except (InvalidOperation, ValueError, TypeError):
+        await message.answer("Укажите корректную сумму, например: /topup 1000")
+        return
+    await send_rollypay_invoice(message, message.from_user.id, amount_minor)
+
+
+@dp.callback_query(lambda query: query.data and query.data.startswith("wallet_topup:"))
+async def callback_wallet_topup(query: types.CallbackQuery):
+    try:
+        amount = int(query.data.split(":", 1)[1])
+    except (ValueError, IndexError):
+        await query.answer("Некорректная сумма", show_alert=True)
+        return
+    await query.answer()
+    await send_rollypay_invoice(query.message, query.from_user.id, amount * 100)
+
+
+@dp.callback_query(lambda query: query.data == "wallet_balance")
+async def callback_wallet_balance(query: types.CallbackQuery):
+    balance = await get_rollypay_balance_for_user(query.from_user.id)
+    await query.answer()
+    await query.message.answer(
+        f"💰 Ваш внутренний баланс NEXORA: {format_price(balance, 'RUB')}.\n"
+        "Баланс предназначен только для покупок.",
+        reply_markup=wallet_topup_keyboard(),
+    )
 
 
 async def sell_inventory_item(request):
@@ -4547,12 +4929,8 @@ async def admin_get_payment_transactions(request):
 
 @dp.message(Command("start"))
 async def cmd_start(message: types.Message):
-    if not PUBLIC_BASE_URL:
-        await message.answer(
-            "QR BOT PRO запущен, но адрес Mini App ещё не настроен."
-        )
-        return
-
+    # Wallet top-ups work directly in Telegram and do not require the Mini App.
+    # The shop button is shown only when the public Mini App URL is configured.
     # Give the administrator a private Telegram chat menu button for the admin panel.
     # The global menu button remains the public store for all customers.
     if is_admin(message.from_user.id):
@@ -4565,11 +4943,17 @@ async def cmd_start(message: types.Message):
         )
 
     # Public legal information and support for NEXORA customers.
-    buttons = [[
-        InlineKeyboardButton(
-            text="🛍 Открыть магазин",
-            web_app=WebAppInfo(url=f"{PUBLIC_BASE_URL}/"),
-        )
+    buttons = []
+    if PUBLIC_BASE_URL:
+        buttons.append([
+            InlineKeyboardButton(
+                text="🛍 Открыть магазин",
+                web_app=WebAppInfo(url=f"{PUBLIC_BASE_URL}/"),
+            )
+        ])
+    buttons.extend([[
+        InlineKeyboardButton(text="💰 Мой баланс", callback_data="wallet_balance"),
+        InlineKeyboardButton(text="➕ Пополнить 500 ₽", callback_data="wallet_topup:500"),
     ], [
         InlineKeyboardButton(
             text="📄 Политика конфиденциальности",
@@ -4585,7 +4969,7 @@ async def cmd_start(message: types.Message):
             text="💬 Поддержка",
             url="https://t.me/FrezzyBrezzy1",
         )
-    ]]
+    ]])
     if is_admin(message.from_user.id):
         buttons.append([
             InlineKeyboardButton(
@@ -4597,8 +4981,8 @@ async def cmd_start(message: types.Message):
 
     await message.answer(
         "Добро пожаловать в NEXORA!\n\n"
-        "Здесь вы можете посмотреть каталог цифровых товаров и услуг, оформить заказ, отслеживать его статус\n"
-        "Для начала нажмите кнопку ниже",
+        "Здесь вы можете посмотреть каталог цифровых товаров, оформить заказ и пополнить внутренний баланс.\n"
+        "Пополнение доступно прямо в Telegram — Mini App для этого не нужен.",
         reply_markup=keyboard,
     )
 
@@ -5272,7 +5656,8 @@ def create_app():
     app.router.add_post("/api/upgrades/attempt", create_upgrade_attempt)
     app.router.add_get("/api/wallet", get_wallet)
     app.router.add_get("/api/wallet/cash", get_cash_wallet)
-    app.router.add_post("/api/wallet/topups", create_telebotly_topup)
+    app.router.add_post("/api/wallet/topups", create_rollypay_topup)
+    app.router.add_post("/api/webhooks/rollypay", rollypay_webhook)
     app.router.add_post("/api/webhooks/telebotly", telebotly_webhook)
 
     # Payment administration endpoints
