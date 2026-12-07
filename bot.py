@@ -2240,11 +2240,11 @@ async def send_rollypay_invoice(
         )
     ]])
     text = (
-        f"🧾 Платёж NEXORA #{payment['topup_id']} создан.\\n"
-        f"Сумма: {format_price(amount_minor, 'RUB')}.\\n"
+        f"🧾 Платёж NEXORA #{payment['topup_id']} создан.\n"
+        f"Сумма: {format_price(amount_minor, 'RUB')}.\n"
     )
     if description:
-        text += f"Комментарий: {description}\\n"
+        text += f"Комментарий: {description}\n"
     text += "После подтверждения RollyPay деньги автоматически поступят на внутренний баланс."
     await message.answer(text, reply_markup=keyboard)
 
