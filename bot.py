@@ -1918,7 +1918,7 @@ async def telebotly_webhook(request):
 # ROLLYPAY — NEXORA INTERNAL WALLET TOP-UPS
 # ============================================================
 
-ROLLYPAY_MIN_TOPUP_MINOR = 50000       # 500 RUB
+ROLLYPAY_MIN_TOPUP_MINOR = 1000        # 10 RUB
 ROLLYPAY_MAX_TOPUP_MINOR = 10000000    # 100,000 RUB
 
 
@@ -1929,7 +1929,7 @@ async def create_rollypay_topup_for_user(user_id: int, amount_minor: int):
             text="Пополнение временно недоступно: администратор не настроил RollyPay API."
         )
     if amount_minor < ROLLYPAY_MIN_TOPUP_MINOR or amount_minor > ROLLYPAY_MAX_TOPUP_MINOR:
-        raise web.HTTPBadRequest(text="Сумма пополнения должна быть от 500 до 100 000 ₽")
+        raise web.HTTPBadRequest(text="Сумма пополнения должна быть от 10 до 100 000 ₽")
 
     nonce = secrets.token_urlsafe(24)
     async with db.acquire() as conn:
