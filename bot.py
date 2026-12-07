@@ -1922,7 +1922,7 @@ ROLLYPAY_MIN_TOPUP_MINOR = 1000        # 10 RUB
 ROLLYPAY_MAX_TOPUP_MINOR = 10000000    # 100,000 RUB
 
 
-async def create_rollypay_topup_for_user(user_id: int, amount_minor: int):
+async def create_rollypay_topup_for_user(user_id: int, amount_minor: int, description: str | None = None):
     """Create one RollyPay payment and persist its reference before returning pay_url."""
     if not ROLLYPAY_API_KEY or not ROLLYPAY_SIGNING_SECRET:
         raise web.HTTPServiceUnavailable(
@@ -1944,7 +1944,7 @@ async def create_rollypay_topup_for_user(user_id: int, amount_minor: int):
         "payment_currency": "RUB",
         "payment_method": "sbp",
         "order_id": str(topup_id),
-        "description": f"Пополнение баланса NEXORA #{topup_id}",
+        "description": (description or f"Пополнение баланса NEXORA #{topup_id}")[:200],
         "customer_id": str(user_id),
         "metadata": {
             "wallet_topup_id": str(topup_id),
@@ -2222,9 +2222,14 @@ def wallet_topup_keyboard():
     ])
 
 
-async def send_rollypay_invoice(message: types.Message, user_id: int, amount_minor: int):
+async def send_rollypay_invoice(
+    message: types.Message,
+    user_id: int,
+    amount_minor: int,
+    description: str | None = None,
+):
     try:
-        payment = await create_rollypay_topup_for_user(user_id, amount_minor)
+        payment = await create_rollypay_topup_for_user(user_id, amount_minor, description)
     except web.HTTPException as exc:
         await message.answer(f"Не удалось создать пополнение: {exc.text}")
         return
@@ -2234,12 +2239,41 @@ async def send_rollypay_invoice(message: types.Message, user_id: int, amount_min
             url=payment["payment_url"],
         )
     ]])
-    await message.answer(
-        f"🧾 Пополнение NEXORA #{payment['topup_id']} создано.\n"
-        f"Сумма: {format_price(amount_minor, 'RUB')}.\n"
-        "После подтверждения RollyPay деньги автоматически поступят на внутренний баланс.",
-        reply_markup=keyboard,
+    text = (
+        f"🧾 Платёж NEXORA #{payment['topup_id']} создан.\\n"
+        f"Сумма: {format_price(amount_minor, 'RUB')}.\\n"
     )
+    if description:
+        text += f"Комментарий: {description}\\n"
+    text += "После подтверждения RollyPay деньги автоматически поступят на внутренний баланс."
+    await message.answer(text, reply_markup=keyboard)
+
+
+@dp.message(Command("new"))
+async def cmd_new_payment(message: types.Message):
+    if not is_admin(message.from_user.id):
+        await message.answer("Эта команда доступна только администратору.")
+        return
+    parts = message.text.split(maxsplit=2)
+    if len(parts) < 2:
+        await message.answer(
+            "Формат: /new СУММА [комментарий]\n"
+            "Примеры:\n/new 10\n/new 150 Оплата заказа #123"
+        )
+        return
+    try:
+        amount = Decimal(parts[1].replace(",", "."))
+        amount_minor = int((amount * 100).quantize(Decimal("1")))
+        if amount != Decimal(amount_minor) / Decimal(100):
+            raise ValueError
+    except (InvalidOperation, ValueError, TypeError):
+        await message.answer("Укажите корректную сумму, например: /new 10")
+        return
+    if amount_minor < ROLLYPAY_MIN_TOPUP_MINOR or amount_minor > ROLLYPAY_MAX_TOPUP_MINOR:
+        await message.answer("Сумма должна быть от 10 до 100 000 ₽.")
+        return
+    description = parts[2].strip()[:200] if len(parts) > 2 else None
+    await send_rollypay_invoice(message, message.from_user.id, amount_minor, description)
 
 
 @dp.message(Command("balance"))
