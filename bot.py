@@ -4550,8 +4550,12 @@ async def create_wallet_checkout(request):
                 WHERE user_id=$1 FOR UPDATE
             """, user["id"])
 
-            locked_products = []
+            quantities = {}
             for product_id in product_ids:
+                quantities[product_id] = quantities.get(product_id, 0) + 1
+
+            locked_products = []
+            for product_id, quantity in quantities.items():
                 product = await conn.fetchrow("""
                     SELECT id, title, price_minor, currency, stock_quantity
                     FROM products
@@ -4564,10 +4568,10 @@ async def create_wallet_checkout(request):
                     raise web.HTTPBadRequest(text="Покупка с внутреннего баланса доступна только для товаров в RUB")
                 if int(product["price_minor"]) <= 0:
                     raise web.HTTPBadRequest(text=f"У товара «{product['title']}» некорректная цена")
-                if product["stock_quantity"] == 0:
-                    raise web.HTTPConflict(text=f"Товар «{product['title']}» закончился")
-                locked_products.append(product)
-                total_minor += int(product["price_minor"])
+                if int(product["stock_quantity"]) >= 0 and int(product["stock_quantity"]) < quantity:
+                    raise web.HTTPConflict(text=f"Недостаточно товара «{product['title']}» на складе")
+                locked_products.append((product, quantity))
+                total_minor += int(product["price_minor"]) * quantity
 
             if total_minor <= 0:
                 raise web.HTTPBadRequest(text="Сумма заказа должна быть больше нуля")
@@ -4595,26 +4599,36 @@ async def create_wallet_checkout(request):
                 VALUES($1, $2, $3, 'RUB', 'purchase')
             """, user["id"], "purchase:" + payment_group, -total_minor)
 
-            for product in locked_products:
-                if product["stock_quantity"] > 0:
+            for product, quantity in locked_products:
+                if int(product["stock_quantity"]) > 0:
                     await conn.execute(
-                        "UPDATE products SET stock_quantity=stock_quantity-1 WHERE id=$1",
-                        product["id"],
+                        "UPDATE products SET stock_quantity=stock_quantity-$2 WHERE id=$1",
+                        product["id"], quantity,
                     )
-                order_id = await conn.fetchval("""
-                    INSERT INTO orders(
-                        user_id, username, product_id, product_title,
-                        amount_minor, currency, status, payment_group_id
-                    )
-                    VALUES($1,$2,$3,$4,$5,'RUB','paid',$6)
-                    RETURNING id
-                """, user["id"], user.get("username"), product["id"],
-                     product["title"], product["price_minor"], payment_group)
-                created_orders.append({
-                    "order_id": int(order_id),
-                    "title": product["title"],
-                    "amount_minor": int(product["price_minor"]),
-                })
+                for _ in range(quantity):
+                    order_id = await conn.fetchval("""
+                        INSERT INTO orders(
+                            user_id, username, product_id, product_title,
+                            amount_minor, currency, status, payment_group_id
+                        )
+                        VALUES($1,$2,$3,$4,$5,'RUB','paid',$6)
+                        RETURNING id
+                    """, user["id"], user.get("username"), product["id"],
+                         product["title"], product["price_minor"], payment_group)
+                    created_orders.append({
+                        "order_id": int(order_id),
+                        "title": product["title"],
+                        "amount_minor": int(product["price_minor"]),
+                    })
+
+            await ensure_customer_profile(conn, int(user["id"]))
+            reward_points = total_minor // 10000
+            if reward_points > 0 and created_orders:
+                await conn.execute("""
+                    INSERT INTO loyalty_ledger(user_id, order_id, points_delta, reason)
+                    VALUES($1,$2,$3,'purchase_reward')
+                    ON CONFLICT DO NOTHING
+                """, user["id"], created_orders[0]["order_id"], reward_points)
 
             await conn.execute("""
                 INSERT INTO audit_log(actor_id, action, details)
