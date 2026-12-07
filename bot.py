@@ -355,6 +355,12 @@ async def init_db():
                 );
                 CREATE INDEX IF NOT EXISTS idx_cash_wallet_ledger_user
                     ON cash_wallet_ledger(user_id, created_at DESC);
+
+                -- Allow negative ledger entries for purchases while keeping zero-value entries invalid.
+                ALTER TABLE cash_wallet_ledger
+                    DROP CONSTRAINT IF EXISTS cash_wallet_ledger_amount_minor_check;
+                ALTER TABLE cash_wallet_ledger
+                    ADD CONSTRAINT cash_wallet_ledger_nonzero_amount CHECK (amount_minor <> 0);
                 CREATE TABLE IF NOT EXISTS wallet_topups (
                     id BIGSERIAL PRIMARY KEY,
                     user_id BIGINT NOT NULL,
@@ -4514,6 +4520,146 @@ async def create_demo_payment(request):
 
 
 
+
+
+async def create_wallet_checkout(request):
+    """Atomically debit the customer's NEXORA cash balance and create paid orders."""
+    user = verify_telegram_user(request)
+    try:
+        data = await request.json()
+        raw_ids = data.get("product_ids")
+        if not isinstance(raw_ids, list) or not raw_ids or len(raw_ids) > 20:
+            raise ValueError()
+        product_ids = [int(value) for value in raw_ids]
+    except (ValueError, TypeError, json.JSONDecodeError):
+        raise web.HTTPBadRequest(text="Передайте от 1 до 20 корректных product_ids")
+
+    payment_group = "wallet-" + secrets.token_hex(16)
+    created_orders = []
+    total_minor = 0
+    async with db.acquire() as conn:
+        async with conn.transaction():
+            await conn.execute("""
+                INSERT INTO cash_wallet_accounts(user_id) VALUES($1)
+                ON CONFLICT(user_id) DO NOTHING
+            """, user["id"])
+            account = await conn.fetchrow("""
+                SELECT balance_minor FROM cash_wallet_accounts
+                WHERE user_id=$1 FOR UPDATE
+            """, user["id"])
+
+            locked_products = []
+            for product_id in product_ids:
+                product = await conn.fetchrow("""
+                    SELECT id, title, price_minor, currency, stock_quantity
+                    FROM products
+                    WHERE id=$1 AND active=TRUE
+                    FOR UPDATE
+                """, product_id)
+                if not product:
+                    raise web.HTTPNotFound(text=f"Товар {product_id} не найден или отключён")
+                if product["currency"] != "RUB":
+                    raise web.HTTPBadRequest(text="Покупка с внутреннего баланса доступна только для товаров в RUB")
+                if int(product["price_minor"]) <= 0:
+                    raise web.HTTPBadRequest(text=f"У товара «{product['title']}» некорректная цена")
+                if product["stock_quantity"] == 0:
+                    raise web.HTTPConflict(text=f"Товар «{product['title']}» закончился")
+                locked_products.append(product)
+                total_minor += int(product["price_minor"])
+
+            if total_minor <= 0:
+                raise web.HTTPBadRequest(text="Сумма заказа должна быть больше нуля")
+            balance_minor = int(account["balance_minor"])
+            if balance_minor < total_minor:
+                missing_minor = total_minor - balance_minor
+                raise web.HTTPPaymentRequired(
+                    text=(
+                        f"Недостаточно средств. Не хватает {format_price(missing_minor, 'RUB')}. "
+                        "Пополните баланс в Telegram командой /topup."
+                    )
+                )
+
+            updated_balance = await conn.fetchval("""
+                UPDATE cash_wallet_accounts
+                SET balance_minor=balance_minor-$2, updated_at=NOW()
+                WHERE user_id=$1 AND balance_minor >= $2
+                RETURNING balance_minor
+            """, user["id"], total_minor)
+            if updated_balance is None:
+                raise web.HTTPPaymentRequired(text="Недостаточно средств на внутреннем балансе")
+
+            await conn.execute("""
+                INSERT INTO cash_wallet_ledger(user_id, operation_id, amount_minor, currency, reason)
+                VALUES($1, $2, $3, 'RUB', 'purchase')
+            """, user["id"], "purchase:" + payment_group, -total_minor)
+
+            for product in locked_products:
+                if product["stock_quantity"] > 0:
+                    await conn.execute(
+                        "UPDATE products SET stock_quantity=stock_quantity-1 WHERE id=$1",
+                        product["id"],
+                    )
+                order_id = await conn.fetchval("""
+                    INSERT INTO orders(
+                        user_id, username, product_id, product_title,
+                        amount_minor, currency, status, payment_group_id
+                    )
+                    VALUES($1,$2,$3,$4,$5,'RUB','paid',$6)
+                    RETURNING id
+                """, user["id"], user.get("username"), product["id"],
+                     product["title"], product["price_minor"], payment_group)
+                created_orders.append({
+                    "order_id": int(order_id),
+                    "title": product["title"],
+                    "amount_minor": int(product["price_minor"]),
+                })
+
+            await conn.execute("""
+                INSERT INTO audit_log(actor_id, action, details)
+                VALUES($1,'wallet_checkout_paid',$2::jsonb)
+            """, user["id"], json.dumps({
+                "payment_group": payment_group,
+                "order_ids": [item["order_id"] for item in created_orders],
+                "amount_minor": total_minor,
+                "balance_after_minor": int(updated_balance),
+            }))
+
+    try:
+        order_list = ", ".join(f"№{item['order_id']}" for item in created_orders)
+        await bot.send_message(
+            user["id"],
+            f"✅ <b>Заказ NEXORA оплачен с внутреннего баланса.</b>\n"
+            f"Списано: <b>{format_price(total_minor, 'RUB')}</b>.\n"
+            f"Заказы: {html.escape(order_list)}.\n"
+            f"Остаток баланса: <b>{format_price(int(updated_balance), 'RUB')}</b>.",
+            parse_mode="HTML",
+        )
+    except Exception:
+        logger.exception("Could not send wallet checkout confirmation to customer %s", user["id"])
+
+    for admin_id in ADMIN_IDS:
+        try:
+            await bot.send_message(
+                admin_id,
+                f"🛒 NEXORA: оплачен заказ с внутреннего баланса.\n"
+                f"Покупатель: {user['id']}\n"
+                f"Сумма: {format_price(total_minor, 'RUB')}\n"
+                f"Заказы: {', '.join(str(item['order_id']) for item in created_orders)}",
+            )
+        except Exception:
+            logger.exception("Could not notify admin about wallet checkout")
+
+    return web.json_response({
+        "ok": True,
+        "status": "paid",
+        "orders": created_orders,
+        "amount_minor": total_minor,
+        "balance_minor": int(updated_balance),
+        "currency": "RUB",
+        "payment_method": "internal_wallet",
+    })
+
+
 async def create_platega_checkout(request):
     """Create one Platega SBP payment for all items in the customer's cart."""
     user = verify_telegram_user(request)
@@ -5635,6 +5781,7 @@ def create_app():
     app.router.add_get("/api/products", get_products)
     app.router.add_post("/api/orders", create_order)
     app.router.add_post("/api/orders/bulk", create_bulk_orders)
+    app.router.add_post("/api/checkout/wallet", create_wallet_checkout)
     app.router.add_post("/api/checkout/platega", create_platega_checkout)
     app.router.add_post("/api/webhooks/platega", platega_webhook)
     app.router.add_get("/api/orders", get_my_orders)
