@@ -15,7 +15,8 @@ from urllib.parse import parse_qsl, urlencode
 import asyncpg
 import aiohttp
 from aiohttp import web
-from aiogram import Bot, Dispatcher, types
+from aiogram import Bot, Dispatcher, types, F
+from aiogram.dispatcher.event.bases import SkipHandler
 from aiogram.filters import Command
 from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup, WebAppInfo, MenuButtonWebApp
 from aiogram.webhook.aiohttp_server import SimpleRequestHandler, setup_application
@@ -71,6 +72,7 @@ ADMIN_IDS = {
     for value in os.getenv("ADMIN_IDS", "").split(",")
     if value.strip()
 }
+NEXORA_VERIFICATION_CODE = os.getenv("NEXORA_VERIFICATION_CODE", "").strip()
 
 bot = Bot(token=BOT_TOKEN)
 dp = Dispatcher()
@@ -142,6 +144,17 @@ async def init_db():
                     action TEXT NOT NULL,
                     details JSONB NOT NULL DEFAULT '{}'::jsonb,
                     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+                );
+
+                CREATE TABLE IF NOT EXISTS verified_payment_users (
+                    user_id BIGINT PRIMARY KEY,
+                    verified_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+                );
+                CREATE TABLE IF NOT EXISTS payment_verification_pending (
+                    user_id BIGINT PRIMARY KEY,
+                    attempts INTEGER NOT NULL DEFAULT 0,
+                    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+                    blocked_until TIMESTAMPTZ
                 );
 
                 ALTER TABLE products
@@ -2249,11 +2262,57 @@ async def send_rollypay_invoice(
     await message.answer(text, reply_markup=keyboard)
 
 
+@dp.message(F.text & ~F.text.startswith("/"))
+async def handle_payment_verification_code(message: types.Message):
+    user_id = message.from_user.id
+    async with db.acquire() as conn:
+        pending = await conn.fetchrow(
+            "SELECT attempts, blocked_until FROM payment_verification_pending WHERE user_id=$1",
+            user_id,
+        )
+    if not pending:
+        raise SkipHandler
+    if pending["blocked_until"] and pending["blocked_until"] > datetime.now(timezone.utc):
+        await message.answer("Слишком много попыток. Попробуйте позже.")
+        return
+    if not NEXORA_VERIFICATION_CODE:
+        await message.answer("Верификация временно недоступна. Администратор ещё не настроил код.")
+        return
+    supplied_code = (message.text or "").strip()
+    if hmac.compare_digest(supplied_code, NEXORA_VERIFICATION_CODE):
+        async with db.acquire() as conn:
+            await conn.execute("""
+                INSERT INTO verified_payment_users(user_id) VALUES($1)
+                ON CONFLICT(user_id) DO NOTHING
+            """, user_id)
+            await conn.execute("DELETE FROM payment_verification_pending WHERE user_id=$1", user_id)
+        await message.answer("✅ Аккаунт успешно верифицирован. Теперь вы можете создавать платежи через /new 500. Повторно вводить код не потребуется.")
+        return
+    attempts = int(pending["attempts"]) + 1
+    blocked = attempts >= 5
+    async with db.acquire() as conn:
+        await conn.execute("""
+            UPDATE payment_verification_pending
+            SET attempts=$2, blocked_until=CASE WHEN $3 THEN NOW() + INTERVAL '15 minutes' ELSE NULL END
+            WHERE user_id=$1
+        """, user_id, attempts, blocked)
+    await message.answer("❌ Неверный код. " + ("Попытки временно заблокированы на 15 минут." if blocked else f"Осталось попыток: {5-attempts}."))
+
+
 @dp.message(Command("new"))
 async def cmd_new_payment(message: types.Message):
-    if not is_admin(message.from_user.id):
-        await message.answer("Эта команда доступна только администратору.")
-        return
+    user_id = message.from_user.id
+    if not is_admin(user_id):
+        async with db.acquire() as conn:
+            verified = await conn.fetchval("SELECT 1 FROM verified_payment_users WHERE user_id=$1", user_id)
+            if not verified:
+                await conn.execute("""
+                    INSERT INTO payment_verification_pending(user_id, attempts, created_at, blocked_until)
+                    VALUES($1, 0, NOW(), NULL)
+                    ON CONFLICT(user_id) DO NOTHING
+                """, user_id)
+                await message.answer("🔐 Для доступа к созданию платежей NEXORA введите одноразовый код следующим сообщением.")
+                return
     parts = message.text.split(maxsplit=2)
     if len(parts) < 2:
         await message.answer(
