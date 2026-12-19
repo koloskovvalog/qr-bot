@@ -739,7 +739,45 @@ main{max-width:1120px!important}
 .product-detail-bottom{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:22px 0 12px}.product-detail-bottom strong{font-size:23px;color:var(--gold2)}
 .product-detail-note{display:block;color:var(--muted);font-size:11px;line-height:1.5}
 @media(min-width:650px){.product-detail-modal{place-items:center}.product-detail-panel{border-radius:26px}}
-.payment-confirmed-banner{display:flex;align-items:center;gap:12px;padding:15px;margin:0 0 12px;border:1px solid #397c58;border-radius:14px;background:linear-gradient(120deg,#153324,#111b15);color:#eafff0}.payment-confirmed-icon{width:34px;height:34px;flex:0 0 34px;border-radius:50%;display:grid;place-items:center;background:#245c3d;color:#a8f0bf;font-size:21px;font-weight:900}.payment-confirmed-banner strong{display:block;font-size:14px}.payment-confirmed-banner small{display:block;margin-top:4px;color:#b5d8c0;font-size:11px;line-height:1.4}.created-payment-modal[hidden]{display:none!important}.created-payment-modal{position:fixed;inset:0;z-index:1200;display:grid;place-items:center;padding:18px;background:#000c;backdrop-filter:blur(8px)}.created-payment-panel{width:min(100%,440px);padding:24px 20px;border:1px solid rgba(214,174,91,.45);border-radius:22px;background:linear-gradient(155deg,#252016,#111114 72%);box-shadow:0 24px 90px #000b;text-align:center}.created-payment-mark{font-size:34px;color:#e5c27b}.created-payment-panel h2{margin:8px 0;font-size:23px}.created-payment-panel p{color:var(--muted);font-size:13px;line-height:1.55}.created-payment-total{margin:16px 0;color:var(--gold2);font-size:28px;font-weight:950}.created-payment-pay{width:100%;min-height:52px;font-size:15px;font-weight:900}.created-payment-later{margin-top:10px;width:100%;min-height:42px;border:1px solid #ffffff20;border-radius:12px;background:#ffffff0b;color:#eee}</style>
+.payment-confirmed-banner{display:flex;align-items:center;gap:12px;padding:15px;margin:0 0 12px;border:1px solid #397c58;border-radius:14px;background:linear-gradient(120deg,#153324,#111b15);color:#eafff0}.payment-confirmed-icon{width:34px;height:34px;flex:0 0 34px;border-radius:50%;display:grid;place-items:center;background:#245c3d;color:#a8f0bf;font-size:21px;font-weight:900}.payment-confirmed-banner strong{display:block;font-size:14px}.payment-confirmed-banner small{display:block;margin-top:4px;color:#b5d8c0;font-size:11px;line-height:1.4}.created-payment-modal[hidden]{display:none!important}.created-payment-modal{position:fixed;inset:0;z-index:1200;display:grid;place-items:center;padding:18px;background:#000c;backdrop-filter:blur(8px)}.created-payment-panel{width:min(100%,440px);padding:24px 20px;border:1px solid rgba(214,174,91,.45);border-radius:22px;background:linear-gradient(155deg,#252016,#111114 72%);box-shadow:0 24px 90px #000b;text-align:center}.created-payment-mark{font-size:34px;color:#e5c27b}.created-payment-panel h2{margin:8px 0;font-size:23px}.created-payment-panel p{color:var(--muted);font-size:13px;line-height:1.55}.created-payment-total{margin:16px 0;color:var(--gold2);font-size:28px;font-weight:950}.created-payment-pay{width:100%;min-height:52px;font-size:15px;font-weight:900}.created-payment-later{margin-top:10px;width:100%;min-height:42px;border:1px solid #ffffff20;border-radius:12px;background:#ffffff0b;color:#eee}
+/* NEXORA 2026 storefront upgrade: editorial category navigation + refined product cards */
+.category-showcase{margin:18px 0 22px}
+.category-showcase-head{display:flex;align-items:end;justify-content:space-between;gap:12px;margin:0 2px 10px}
+.category-showcase-head strong{font-size:15px;letter-spacing:-.2px}
+.category-showcase-head small{font-size:10px;color:#929baa}
+.category-showcase-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px}
+.category-tile{position:relative;min-width:0;min-height:88px;overflow:hidden;text-align:left;padding:13px;border:1px solid #39434c;border-radius:15px;background:linear-gradient(145deg,#202a2d,#111820 78%);color:#f5f6f8;transition:transform .18s,border-color .18s,background .18s}
+.category-tile:before{content:"";position:absolute;width:100px;height:100px;right:-34px;top:-35px;border-radius:50%;background:var(--tile-glow,#d9b86b22);filter:blur(4px)}
+.category-tile:active{transform:scale(.975)}
+.category-tile.active{border-color:#d7b86f;background:linear-gradient(145deg,#302b20,#151b20)}
+.category-tile .category-icon{position:relative;display:block;font-size:20px;margin-bottom:8px;color:#f0d48e}
+.category-tile strong{position:relative;display:block;font-size:11px;line-height:1.25;overflow-wrap:anywhere}
+.category-tile small{position:relative;display:block;margin-top:5px;color:#9da8b2;font-size:9px}
+#products{gap:13px}
+#products .product{position:relative;overflow:hidden;border-color:#35414a;background:linear-gradient(155deg,#1d2930 0%,#131b22 70%,#10151b 100%);box-shadow:0 12px 28px #0003}
+#products .product:before{content:"";position:absolute;inset:0 0 auto;height:1px;background:linear-gradient(90deg,transparent,#e6c77d66,transparent);pointer-events:none}
+#products .product:hover{border-color:#9c8049;box-shadow:0 18px 36px #0005}
+#products .product-art{height:116px!important;border-color:#46515a!important;background:radial-gradient(circle at 50% 40%,#4a493b,#202b31 68%,#111820)!important}
+#products .product-head{min-height:52px}
+#products .product-head h3{letter-spacing:-.15px}
+#products .desc{min-height:48px}
+#products .product-more{margin-top:11px;padding-top:10px}
+#products .favorite-btn{background:#121c22;border-color:#46515a}
+#products .favorite-btn.active{background:#342c1c;border-color:#a7894d}
+#catalogView .section{margin-top:17px!important}
+#catalogView .search{box-shadow:0 8px 24px #0002}
+#catalogView .filters{gap:8px}
+#catalogView .chip{padding:9px 13px}
+#cartbar{border-color:#8f7545;background:linear-gradient(110deg,#24271fef,#171d21f5);box-shadow:0 14px 40px #0008}
+.store-announcement{border-color:#4b594d}
+.announcement-status{letter-spacing:.8px}
+.product-detail-panel{border-color:#6b5b3b;background:linear-gradient(155deg,#202b2c,#111820 75%)}
+.product-detail-art{border:1px solid #3c4b4d}
+@media(min-width:761px){.category-showcase-grid{grid-template-columns:repeat(5,minmax(0,1fr))}#products{grid-template-columns:repeat(3,minmax(0,1fr));gap:15px}}
+@media(max-width:600px){.category-showcase-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.category-tile{min-height:78px;padding:11px}.category-tile .category-icon{font-size:17px;margin-bottom:5px}#products{gap:9px}#products .product{padding:11px!important;min-height:225px}#products .product-art{height:94px!important}.category-showcase-head strong{font-size:14px}}
+@media(prefers-reduced-motion:reduce){.category-tile,#products .product{transition:none}}
+
+</style>
 </head>
 <body><main>
 <header class="top"><div class="brand">NEX<span>ORA</span></div><div class="pill">DIGITAL GOODS · STORE</div></header>
@@ -756,6 +794,7 @@ main{max-width:1120px!important}
 </div>
 <div class="store-trust-strip compact-trust-strip"><span>✦ <b>Выбери товар</b></span><i></i><span>✓ <b>Оформи заказ</b></span></div>
 <span>01 <b>Выбери товар</b></span><i></i><span>02 <b>Оформи заказ</b></span><i></i><span>03 <b>Следи за статусом</b></span></div>
+<div class="category-showcase" id="categoryShowcase"><div class="category-showcase-head"><strong>Популярные категории</strong><small>Подборка из каталога</small></div><div class="category-showcase-grid" id="categoryShowcaseGrid"></div></div>
 <div class="section"><div><h2>Каталог товаров</h2><p class="catalog-subtitle">Цифровые товары и услуги NEXORA</p></div><span class="count" id="count"></span></div>
 <input class="search" id="search" type="search" placeholder="⌕  Поиск по каталогу…">
 <div class="catalog-tools"><span class="muted" id="catalogResultHint">Подборка цифровых товаров</span><select id="catalogSort" aria-label="Сортировка каталога"><option value="recommended">Рекомендуемые</option><option value="price_asc">Сначала дешевле</option><option value="price_desc">Сначала дороже</option><option value="name">По названию</option></select></div>
@@ -974,7 +1013,17 @@ function toast(m){$("toast").textContent=m;$("toast").style.display="block";setT
 function esc(v){return String(v).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
 function money(n,c){return (Number(n)/100).toFixed(2)+" "+c}
 async function api(url,options={}){const r=await fetch(url,{...options,headers:{...headers,...(options.headers||{})}});let d={};const raw=await r.text();try{d=raw?JSON.parse(raw):{}}catch(_){d={message:raw.replace(/<[^>]*>/g," ").replace(/\s+/g," ").trim()}}if(!r.ok)throw new Error(d.message||d.error||"Ошибка запроса: "+r.status);return d}
-function renderFilters(){const cats=["Все",...new Set(products.map(categoryFor)),"♡ Избранное"];$("filters").innerHTML=cats.map(c=>'<button class="chip '+(category===c?"active":"")+'" data-cat="'+esc(c)+'">'+esc(c)+'</button>').join("");document.querySelectorAll("[data-cat]").forEach(b=>b.onclick=()=>{category=b.dataset.cat;renderFilters();renderProducts()})}
+
+function renderCategoryShowcase(){
+ const host=$("categoryShowcaseGrid");if(!host)return;
+ const counts=new Map();products.forEach(p=>{const c=categoryFor(p);counts.set(c,(counts.get(c)||0)+1)});
+ const symbols={"Подписки":"✦","Развлечения":"♫","Игры":"◈","Сервисы":"⌁","Аккаунты и мессенджеры":"✈","Другое":"◇"};
+ const entries=[...counts.entries()].sort((a,b)=>b[1]-a[1]).slice(0,6);
+ host.innerHTML=entries.map(([name,count])=>'<button type="button" class="category-tile '+(category===name?'active':'')+'" data-showcase-category="'+esc(name)+'"><span class="category-icon">'+(symbols[name]||"✧")+'</span><strong>'+esc(name)+'</strong><small>'+count+' '+(count===1?'товар':count<5?'товара':'товаров')+'</small></button>').join("");
+ host.querySelectorAll("[data-showcase-category]").forEach(b=>b.onclick=()=>{category=b.dataset.showcaseCategory;renderFilters();renderProducts();document.getElementById("catalogView").scrollIntoView({behavior:"smooth",block:"start"})});
+}
+
+function renderFilters(){renderCategoryShowcase();const cats=["Все",...new Set(products.map(categoryFor)),"♡ Избранное"];$("filters").innerHTML=cats.map(c=>'<button class="chip '+(category===c?"active":"")+'" data-cat="'+esc(c)+'">'+esc(c)+'</button>').join("");document.querySelectorAll("[data-cat]").forEach(b=>b.onclick=()=>{category=b.dataset.cat;renderFilters();renderProducts()})}
 function renderProducts(){
  let list=products.filter(p=>!hiddenCatalogProducts.has(Number(p.id))&&(category==="Все"||(category==="♡ Избранное"?favorites.has(Number(p.id)):categoryFor(p)===category))&&((p.title+" "+(p.description||"")).toLowerCase().includes(query)));
  if(catalogSort==="price_asc")list.sort((a,b)=>Number(a.price_minor)-Number(b.price_minor));
