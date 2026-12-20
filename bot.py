@@ -20,6 +20,7 @@ from aiogram import Bot, Dispatcher, types, F
 from aiogram.dispatcher.event.bases import SkipHandler
 from aiogram.filters import Command, CommandObject
 from p2p_buyer_reply import REVIEW as P2P_REPLY_REVIEW, buyer_reply
+from p2p_payment_check import check_topup
 from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup, WebAppInfo, MenuButtonWebApp
 from aiogram.webhook.aiohttp_server import SimpleRequestHandler, setup_application
 
@@ -2455,6 +2456,16 @@ async def cmd_p2p_buyer_reply(message: types.Message, command: CommandObject):
         return
     draft = buyer_reply(command.args)
     await message.answer(("Черновик ответа (не отправлен):\n\n" + draft) if draft else P2P_REPLY_REVIEW)
+
+
+@dp.message(Command("p2p_check"))
+async def cmd_p2p_payment_check(message: types.Message, command: CommandObject):
+    if not message.from_user or message.chat.type != "private" or not is_admin(message.from_user.id):
+        return
+    result = await check_topup(
+        db, message.from_user.id, command.args, ROLLYPAY_API_KEY, ROLLYPAY_API_BASE,
+    )
+    await message.answer(result)
 
 
 @dp.message(Command("new"))
