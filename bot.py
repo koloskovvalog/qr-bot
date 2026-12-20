@@ -90,6 +90,10 @@ CS2_CATALOG_CACHE_AT = {}
 CASES_RESPONSE_CACHE = None
 CASES_RESPONSE_CACHE_AT = 0
 CASES_RESPONSE_CACHE_TTL = 30
+CASE_IMPORT_TASK = None
+CASE_IMPORT_AFTER = 0.0
+CASE_SKIN_IMAGES = {}
+CASE_FALLBACK_IMAGE = None
 CASES_RESPONSE_LOCK = asyncio.Lock()
 CS2_PRICE_QUEUE = asyncio.Queue()
 CS2_PRICE_QUEUED = set()
@@ -1012,7 +1016,8 @@ def invalidate_cases():
     CASES_RESPONSE_CACHE = None
 
 
-async def build_cases_response(request):
+async def sync_case_catalog():
+    global CASE_SKIN_IMAGES, CASE_FALLBACK_IMAGE
     try:
         catalog_skins = await load_cs2_catalog("skins")
         skin_images = {}
@@ -1029,10 +1034,8 @@ async def build_cases_response(request):
             catalog_cases[0]["image_url"] if catalog_cases else None,
         )
     except Exception:
-        catalog_skins = []
-        skin_images = {}
-        catalog_cases = []
-        fallback_case_image = None
+        logger.warning("Keeping stored cases because the upstream catalog is unavailable", exc_info=True)
+        return False
     skins_by_crate = {}
     skins_by_id = {}
     for skin in catalog_skins:
@@ -1410,6 +1413,34 @@ async def build_cases_response(request):
                     WHERE id=$1 AND reference_price_minor=0 AND currency='RUB'
                 """, existing_case["id"], reference_price)
 
+    CASE_SKIN_IMAGES = skin_images
+    CASE_FALLBACK_IMAGE = fallback_case_image
+    return bool(catalog_skins and catalog_cases)
+
+
+async def refresh_case_catalog():
+    global CASE_IMPORT_AFTER
+    ok = False
+    try:
+        ok = await sync_case_catalog()
+    except Exception:
+        logger.exception("Case catalog refresh failed")
+    finally:
+        CASE_IMPORT_AFTER = time.monotonic() + (21600 if ok else 300)
+        invalidate_cases()
+
+
+def schedule_case_import():
+    global CASE_IMPORT_TASK
+    if time.monotonic() >= CASE_IMPORT_AFTER and (CASE_IMPORT_TASK is None or CASE_IMPORT_TASK.done()):
+        CASE_IMPORT_TASK = asyncio.create_task(refresh_case_catalog())
+
+
+async def build_cases_response(request):
+    # The storefront reads only persisted records, even on a cold start.
+    skin_images = CASE_SKIN_IMAGES
+    fallback_case_image = CASE_FALLBACK_IMAGE
+    async with db.acquire() as conn:
         cases = await conn.fetch("""
             SELECT id, title, description, price_minor, reference_price_minor, currency, image_url
             FROM cases
@@ -1517,6 +1548,7 @@ async def get_cases(request):
         if CASES_RESPONSE_CACHE is not None and now - CASES_RESPONSE_CACHE_AT < CASES_RESPONSE_CACHE_TTL:
             return web.json_response(CASES_RESPONSE_CACHE, headers={"Cache-Control": "private, max-age=15"})
         payload = await build_cases_response(request)
+        schedule_case_import()
         CASES_RESPONSE_CACHE = payload
         CASES_RESPONSE_CACHE_AT = time.monotonic()
         return web.json_response(payload, headers={"Cache-Control": "private, max-age=15"})
@@ -2712,7 +2744,7 @@ async def _save_market_price_updates(updates):
                 image_url=COALESCE(EXCLUDED.image_url, cs2_steam_prices.image_url)
             WHERE cs2_steam_prices.fetched_at IS NULL OR EXCLUDED.fetched_at >= cs2_steam_prices.fetched_at
         """, updates)
-    invalidate_cases()
+    # Updated quotes appear on the next 30-second cache refresh.
     return len(updates)
 
 
@@ -5910,7 +5942,7 @@ async def on_startup(app: web.Application):
 
 async def on_cleanup(app: web.Application):
     global CS2_PRICE_WORKER_TASK, CS2_PRICE_WORKER_TASK_2, CS2_PRICE_WARMUP_TASK
-    for task in (CS2_PRICE_WARMUP_TASK, CS2_PRICE_WORKER_TASK, CS2_PRICE_WORKER_TASK_2):
+    for task in (CASE_IMPORT_TASK, CS2_PRICE_WARMUP_TASK, CS2_PRICE_WORKER_TASK, CS2_PRICE_WORKER_TASK_2):
         if task is not None:
             task.cancel()
             try:

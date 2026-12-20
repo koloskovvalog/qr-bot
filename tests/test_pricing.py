@@ -36,6 +36,27 @@ class Pricing(unittest.TestCase):
 
 
 class Startup(unittest.IsolatedAsyncioTestCase):
+    async def test_catalog_does_not_wait_for_import(self):
+        import asyncio
+        release = asyncio.Event()
+        async def upstream():
+            await release.wait()
+            return True
+        with patch.object(bot, "CASE_IMPORT_AFTER", 0), patch.object(bot, "CASE_IMPORT_TASK", None), \
+                patch.object(bot, "CASES_RESPONSE_CACHE", None), patch.object(bot, "sync_case_catalog", upstream), \
+                patch.object(bot, "build_cases_response", return_value={"items": [{"id": 1}]}):
+            response = await asyncio.wait_for(bot.get_cases(None), timeout=1)
+            self.assertEqual(response.status, 200)
+            task = bot.CASE_IMPORT_TASK
+            self.assertFalse(task.done())
+            bot.schedule_case_import()
+            self.assertIs(bot.CASE_IMPORT_TASK, task)
+            release.set()
+            await task
+            self.assertIsNone(bot.CASES_RESPONSE_CACHE)
+            bot.schedule_case_import()
+            self.assertIs(bot.CASE_IMPORT_TASK, task)
+
     async def test_standalone(self):
         app=bot.create_app()
         paths={r.canonical for r in app.router.resources()}
