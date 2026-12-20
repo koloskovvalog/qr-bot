@@ -1,0 +1,52 @@
+#upgradeView{--lime:#c0f87c;--violet:#b69bff;--edge:#303e4d;--soft:#aabaca;color:#f5f8ff;max-width:570px;margin:auto}
+#upgradeView :is(button,input,select){font:inherit;min-width:0;touch-action:manipulation}
+#upgradeView button{background:#192430;color:#dfe9f3;border:1px solid var(--edge);border-radius:13px;font-size:14px;font-weight:650;min-height:42px;padding:8px;cursor:pointer}
+#upgradeView button:disabled{opacity:.52;cursor:default}
+#upgradeView button:not(:disabled):active{transform:scale(.976)}
+#upgradeView button:focus-visible{outline:2px solid var(--lime)}
+.au-head,.au-row{display:flex;align-items:center;justify-content:space-between;gap:7px}
+.au-head :is(h2,h3){margin:0;letter-spacing:-.7px}
+.au-head h2{font-size:24px}
+#upgradeView .au-head button{font-size:13px;min-height:38px;padding-inline:12px}
+.au-stage{position:relative;margin:12px 0;overflow:hidden;padding:15px 11px 11px;border:1px solid #334151;border-radius:24px;background:radial-gradient(ellipse at 50% 15%,#2b4240,transparent 58%),linear-gradient(135deg,#141f2b,#101620)}
+.au-stage:before{content:"";position:absolute;inset:0;background-image:radial-gradient(#bfe9ef29 .85px,transparent 1px);background-size:13px 13px;mask-image:linear-gradient(black,transparent 75%);pointer-events:none}
+.au-dial{position:relative;display:grid;place-items:center;width:clamp(154px,min(52vw,25vh),224px);aspect-ratio:1;margin:0 auto 13px;border-radius:50%;background:#101820;border:1px solid #52646b;box-shadow:0 10px 24px #0006,inset 0 0 14px #0008}
+.au-dial:before,.au-dial:after{content:"";position:absolute;border-radius:50%;inset:5px;background:repeating-conic-gradient(#9fb9c4 0 .45deg,transparent .45deg 6deg);mask:radial-gradient(closest-side,transparent 94%,black 95%)}
+.au-dial:after{inset:9%;background:conic-gradient(var(--lime) 0 var(--pct,0%),#354351 var(--pct,0%) 100%);mask:radial-gradient(closest-side,transparent 86%,black 87%)}
+.au-needle{position:absolute;inset:0;z-index:2;pointer-events:none}
+.au-needle:before{content:"";position:absolute;left:calc(50% - 8px);top:1%;width:16px;height:16%;background:white;clip-path:polygon(0 0,100% 0,50% 100%)}
+.au-core{display:grid;place-items:center;gap:5px;position:relative;text-align:center}
+.au-core small{letter-spacing:1.2px;font-size:9px;color:var(--soft);font-weight:750}
+.au-core strong{font-size:clamp(23px,7vw,32px);letter-spacing:-1.3px;font-variant-numeric:tabular-nums}
+.au-core span{font-size:12px;font-weight:700;color:var(--lime)}
+.au-pair,.au-grid,.au-fields{position:relative;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+.au-pair:after{content:"→";position:absolute;left:50%;top:48%;transform:translate(-50%,-50%);background:#101720;border:1px solid #3e4c59;color:#cfdae3;border-radius:50%;width:26px;line-height:26px;text-align:center;pointer-events:none}
+#upgradeView .au-pair button,#upgradeView .au-grid button{display:flex;flex-direction:column;align-items:center;gap:4px;justify-content:center;--tone:var(--lime);background:radial-gradient(ellipse at 50% 38%,color-mix(in srgb,var(--tone) 12%,transparent),transparent 74%),#141e29;border-color:color-mix(in srgb,var(--tone) 32%,#192430);border-radius:16px;overflow-wrap:anywhere}
+#upgradeView #auTarget,#upgradeView .au-grid button{--tone:var(--violet)}
+#upgradeView .au-grid{grid-template-columns:repeat(auto-fill,minmax(min(150px,45%),1fr))}
+.au-item-name{font-size:13px;line-height:1.22;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.au-art{height:clamp(46px,8vh,85px);display:grid;place-items:center;position:relative;width:100%;font-size:27px;color:var(--tone)}
+.au-art img{position:absolute;object-fit:contain;height:100%;width:94%;filter:drop-shadow(0 5px 5px #0007)}
+.au-tag{font-size:10px;color:var(--tone);font-weight:750;letter-spacing:.6px}
+.au-meta{font-size:11px;color:var(--soft);font-weight:500;line-height:1.4}
+#upgradeView .au-row button{flex:1;padding-inline:1px;font-size:13px}
+#auOdds{margin-top:7px}
+#upgradeView button.chosen{color:var(--lime);border-color:#9fcf67;background:#203625}
+#auMessage,#auCount,.au-copy{font-size:13px;color:var(--soft);line-height:1.48;margin:12px 1px}
+#auMessage{text-align:center}
+#upgradeView .au-main{background:var(--lime);font-weight:800;font-size:16px;color:#11200c;width:100%;min-height:51px;border:0}
+.au-options{margin:8px 0;color:var(--soft);font-size:13px}
+#upgradeView .au-options button{background:none;border:none;color:#b9c9d8;padding:4px}
+#upgradeView input[type=checkbox]{accent-color:var(--lime);vertical-align:middle;width:17px;height:17px;margin-right:5px}
+#auDialog{width:min(96vw,540px);max-width:96vw;max-height:86dvh;border-radius:22px;border:1px solid #3b4855;color:white;background:#101922;padding:0 15px 16px;overscroll-behavior:contain}
+#auDialog::backdrop{background:#030912cb;backdrop-filter:blur(5px)}
+#auDialog .au-head{position:sticky;top:0;padding:13px 0;background:#101922;z-index:3}
+body:has(#auDialog[open]){overflow:hidden}
+#auDialog :is(input:not([type=checkbox]),select){width:100%;background:#0d141e;color:white;border:1px solid #394957;border-radius:11px;padding:10px;min-height:44px;font-size:15px}
+#auDialog summary{padding:12px 0;color:#c7d7e6;cursor:pointer}
+.au-fields label{align-self:center;font-size:13px}
+#auMore,#auDialog .au-main{margin-top:10px;width:100%}
+.au-event{display:grid;gap:6px;border-top:1px solid #31404c;padding:13px 0;font-size:14px;overflow-wrap:anywhere}
+.au-win{color:var(--lime)}.au-loss{color:#ffa197}
+#auDialog .au-grid .au-wide{grid-column:1/-1}
+@media(max-height:700px){.au-stage{padding-top:8px}.au-dial{width:142px;margin-bottom:7px}.au-core strong{font-size:22px}.au-art{height:42px}}

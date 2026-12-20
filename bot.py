@@ -1,4 +1,5 @@
 import asyncio
+from pathlib import Path
 import hashlib
 import html
 import hmac
@@ -32,10 +33,14 @@ logging.basicConfig(
 )
 logger = logging.getLogger("qr_bot_pro")
 
-BOT_TOKEN = os.environ["BOT_TOKEN"]
+STATIC_DIR = Path(__file__).resolve().parent / "static"
+CASES_ONLY = os.getenv("CASES_ONLY", "").strip().lower() in {"1", "true", "yes"}
 CASES_BOT_TOKEN = os.getenv("CASES_BOT_TOKEN", "").strip()
+if CASES_ONLY and not CASES_BOT_TOKEN:
+    raise RuntimeError("Укажите CASES_BOT_TOKEN для ShirpDrop")
+BOT_TOKEN = "" if CASES_ONLY else os.environ["BOT_TOKEN"].strip()
 DATABASE_URL = os.environ["DATABASE_URL"]
-PUBLIC_BASE_URL = os.getenv("PUBLIC_BASE_URL", "").rstrip("/")
+PUBLIC_BASE_URL = (os.getenv("PUBLIC_BASE_URL") or os.getenv("RENDER_EXTERNAL_URL", "")).strip().rstrip("/")
 CASES_APP_URL = os.getenv("CASES_APP_URL", f"{PUBLIC_BASE_URL}/cases").rstrip("/")
 WEBHOOK_SECRET = os.getenv("WEBHOOK_SECRET", "")
 CASES_WEBHOOK_SECRET = os.getenv("CASES_WEBHOOK_SECRET", "").strip()
@@ -74,7 +79,7 @@ ADMIN_IDS = {
 }
 NEXORA_VERIFICATION_CODE = os.getenv("NEXORA_VERIFICATION_CODE", "").strip()
 
-bot = Bot(token=BOT_TOKEN)
+bot = Bot(token=BOT_TOKEN) if BOT_TOKEN else None
 dp = Dispatcher()
 cases_bot = Bot(token=CASES_BOT_TOKEN) if CASES_BOT_TOKEN else None
 cases_dp = Dispatcher()
@@ -552,6 +557,8 @@ async def init_db():
                     success BOOLEAN NOT NULL,
                     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
                 );
+                CREATE INDEX IF NOT EXISTS idx_upgrade_history_user
+                    ON upgrade_attempts(user_id, id DESC);
                 CREATE TABLE IF NOT EXISTS demo_case_claims (
                     user_id BIGINT NOT NULL,
                     claim_date DATE NOT NULL DEFAULT CURRENT_DATE,
@@ -642,25 +649,17 @@ async def init_db():
                 SELECT 'Премиум кейс', 'Демонстрационное открытие CS2 — только виртуальные предметы', 0, 'RUB', TRUE
                 WHERE NOT EXISTS (SELECT 1 FROM cases);
 
-                INSERT INTO case_items(case_id, name, rarity, weight)
-                SELECT c.id, v.name, v.rarity, v.weight
+                INSERT INTO case_items(case_id, name, rarity, weight, value_minor)
+                SELECT c.id, v.name, v.rarity, v.weight, v.amount
                 FROM cases c
                 CROSS JOIN (VALUES
-                    ('AK-47 | Slate', 'Армейское качество', 6000),
-                    ('AWP | Atheris', 'Запрещённое', 2500),
-                    ('USP-S | Cortex', 'Засекреченное', 1200),
-                    ('Karambit | Doppler', 'Тайное', 300)
-                ) AS v(name, rarity, weight)
+                    ('AK-47 | Slate', 'Армейское качество', 6000, 5000),
+                    ('AWP | Atheris', 'Запрещённое', 2500, 12000),
+                    ('USP-S | Cortex', 'Засекреченное', 1200, 30000),
+                    ('Karambit | Doppler', 'Тайное', 300, 80000)
+                ) AS v(name, rarity, weight, amount)
                 WHERE c.title = 'Премиум кейс'
                   AND NOT EXISTS (SELECT 1 FROM case_items ci WHERE ci.case_id = c.id);
-
-                UPDATE case_items SET value_minor = CASE
-                    WHEN lower(rarity) LIKE '%тайн%' OR lower(rarity) LIKE '%covert%' THEN 80000
-                    WHEN lower(rarity) LIKE '%засекр%' OR lower(rarity) LIKE '%classified%' THEN 30000
-                    WHEN lower(rarity) LIKE '%запрещ%' OR lower(rarity) LIKE '%restricted%' THEN 12000
-                    ELSE 5000
-                END
-                WHERE value_minor = 1000;
             """)
 
     logger.info("Database initialized and migrated")
@@ -996,6 +995,23 @@ async def create_order(request):
     })
 
 
+def reference_amount(case, contents):
+    """Use a configured amount, or the weighted virtual value of the full pool in RUB."""
+    configured = case["reference_price_minor"] or case["price_minor"]
+    if configured > 0:
+        return configured, case["currency"], "configured"
+    total = sum(x["weight"] for x in contents)
+    if not total:
+        return None, "RUB", "missing"
+    weighted = sum(x["weight"] * x["value_minor"] for x in contents)
+    return (weighted + total // 2) // total, "RUB", "estimate"
+
+
+def invalidate_cases():
+    global CASES_RESPONSE_CACHE
+    CASES_RESPONSE_CACHE = None
+
+
 async def build_cases_response(request):
     try:
         catalog_skins = await load_cs2_catalog("skins")
@@ -1130,12 +1146,6 @@ async def build_cases_response(request):
                         "No source skin membership found for CS2 crate %s (%s)",
                         catalog_case.get("name"), catalog_case.get("id")
                     )
-        # Replace generic imported crates on the public shelf with original
-        # ShirpDrop themed demo cases. Old case rows/items and opening history stay intact.
-        standard_case_titles = [
-            item["name"] for item in catalog_cases
-            if "case" in str(item.get("name", "")).casefold()
-        ]
         # Previous generic weapon-by-weapon shelf is retired. Preserve its rows and history.
         legacy_shirpdrop_case_titles = [
             "АК-47: КАЛИБР", "AWP: ОДИН ВЫСТРЕЛ", "M4: ТАКТИЧЕСКИЙ ОТРЯД",
@@ -1239,10 +1249,14 @@ async def build_cases_response(request):
         async with conn.transaction():
             await conn.execute("""
                 UPDATE cases SET active=FALSE
-                WHERE title = ANY($1::text[])
-                   OR title = ANY($2::text[])
-                   OR title='Премиум кейс'
-            """, standard_case_titles, legacy_shirpdrop_case_titles)
+                WHERE title = ANY($1::text[]) AND active
+            """, legacy_shirpdrop_case_titles)
+            # Restore the starter case on installations left empty by a failed import.
+            await conn.execute("""
+                UPDATE cases SET active=TRUE WHERE title='Премиум кейс'
+                AND NOT EXISTS (SELECT 1 FROM cases c JOIN case_items i ON i.case_id=c.id
+                                WHERE c.active AND i.is_active)
+            """)
             for title, description, predicate in themed_case_specs:
                 selected = [
                     skin for skin in catalog_skins
@@ -1264,13 +1278,7 @@ async def build_cases_response(request):
                     "SELECT id FROM cases WHERE title=$1 ORDER BY id LIMIT 1",
                     title
                 )
-                if case_id:
-                    await conn.execute("""
-                        UPDATE cases SET description=$2, price_minor=0, currency='RUB',
-                            image_url=COALESCE(image_url, $3), active=TRUE
-                        WHERE id=$1
-                    """, case_id, description + " Демо-режим: виртуальные предметы, без денежных ставок.", cover_url)
-                else:
+                if not case_id:
                     case_id = await conn.fetchval("""
                         INSERT INTO cases(title, description, price_minor, currency, image_url, active)
                         VALUES($1,$2,0,'RUB',$3,TRUE) RETURNING id
@@ -1361,13 +1369,7 @@ async def build_cases_response(request):
             cover_url = selected[0].get("image_url")
             case_id = await conn.fetchval("SELECT id FROM cases WHERE title=$1 ORDER BY id LIMIT 1", title)
             description = "Авторская подборка ShirpDrop по мотивам публичных категорий кейсов. Ориентир цены взят из открытого каталога Caser; открытие бесплатное и демо."
-            if case_id:
-                await conn.execute("""
-                    UPDATE cases SET description=$2, price_minor=0, reference_price_minor=$3,
-                        currency='RUB', image_url=COALESCE(image_url,$4), active=TRUE
-                    WHERE id=$1
-                """, case_id, description, reference_price, cover_url)
-            else:
+            if not case_id:
                 case_id = await conn.fetchval("""
                     INSERT INTO cases(title,description,price_minor,reference_price_minor,currency,image_url,active)
                     VALUES($1,$2,0,$3,'RUB',$4,TRUE) RETURNING id
@@ -1404,8 +1406,8 @@ async def build_cases_response(request):
             if existing_case and existing_case["has_items"]:
                 await conn.execute("""
                     UPDATE cases
-                    SET active=TRUE, reference_price_minor=$2
-                    WHERE id=$1
+                    SET reference_price_minor=$2
+                    WHERE id=$1 AND reference_price_minor=0 AND currency='RUB'
                 """, existing_case["id"], reference_price)
 
         cases = await conn.fetch("""
@@ -1418,26 +1420,24 @@ async def build_cases_response(request):
             SELECT ci.case_id, ci.id, ci.name, ci.rarity, ci.weight,
                    ci.image_url, ci.value_minor, ci.market_hash_name, ci.wear,
                    ci.stattrak, ci.souvenir, ci.phase,
-                   p.lowest_price, p.fetched_at, p.image_url AS price_image_url
+                   p.lowest_price, p.fetched_at, p.image_url AS price_image_url, checks.last_checked_at
             FROM case_items ci
+            LEFT JOIN cs2_price_checks checks ON checks.market_hash_name=ci.market_hash_name
             JOIN cases c ON c.id = ci.case_id
             LEFT JOIN cs2_steam_prices p ON p.market_hash_name=ci.market_hash_name
                 AND p.price_source <> 'steam'
             WHERE c.active = TRUE AND ci.is_active = TRUE
             ORDER BY ci.case_id, ci.weight DESC
         """)
-    # Gradually warm Steam RUB prices for every skin in the active cases.
-    # The worker remains throttled (~one request per 3.2s); the queue is bounded.
-    # Only queue prices that are missing or older than 12 hours. Repeated
-    # visits to the Cases tab must not enqueue already-fresh marketplace quotes.
+    # Allow missing quotes later in the catalog to reach the bounded queue.
     now_utc = datetime.now(timezone.utc)
     queue_cs2_price_refresh([
         {"market_hash_name": item["market_hash_name"]}
         for item in items
-        if item["market_hash_name"] and (
-            not item["fetched_at"] or
-            (now_utc - item["fetched_at"]).total_seconds() > 43200
-        )
+        if item["market_hash_name"]
+        and (not item["last_checked_at"] or now_utc - item["last_checked_at"] >= timedelta(minutes=10))
+        and (not item["fetched_at"] or
+             (now_utc - item["fetched_at"]).total_seconds() > CS2_PRICE_REFRESH_TTL_SECONDS)
     ])
 
     demo_claimable_case_ids = {
@@ -1459,6 +1459,7 @@ async def build_cases_response(request):
                          skin_images.get(str(item["name"] or "").strip().casefold()) or
                          skin_images.get(str(item["market_hash_name"] or "").strip().casefold()),
             "market_price_minor": market_minor,
+            "value_minor": market_minor or item["value_minor"] or cs2_virtual_value(item["rarity"]),
             "wear": item["wear"], "stattrak": item["stattrak"],
             "souvenir": item["souvenir"], "phase": item["phase"],
         })
@@ -1470,19 +1471,24 @@ async def build_cases_response(request):
     for case in cases:
         contents = grouped.get(case["id"], [])
         total = sum(x["weight"] for x in contents)
+        if not contents:
+            continue
         visible_contents = contents[:preview_limit]
+        amount, currency, source = reference_amount(case, contents)
         result.append({
             "id": case["id"], "title": case["title"],
             "description": case["description"],
             "price_minor": case["price_minor"],
-            "reference_price_minor": case["reference_price_minor"],
+            "reference_price_minor": amount,
+            "reference_currency": currency,
+            "reference_source": source,
             "estimated_return_minor": (sum(int(x["weight"]) * int(x.get("market_price_minor") or x.get("value_minor") or 0) * 90 for x in contents) // (total * 100)) if total else 0,
             "estimated_rtp_percent": round((sum(int(x["weight"]) * int(x.get("market_price_minor") or x.get("value_minor") or 0) * 90 for x in contents) / (total * 100)) * 100 / case["reference_price_minor"], 2) if total and case["reference_price_minor"] else None,
             "currency": case["currency"],
             "image_url": case["image_url"] or fallback_case_image,
             "demo_only": True,
-            "catalog_only": False,
-            "opening_enabled": True,
+            "catalog_only": case["price_minor"] != 0 or not contents,
+            "opening_enabled": case["price_minor"] == 0 and bool(contents),
             "items_total": len(contents),
             "demo_claim_available": case["id"] in demo_claimable_case_ids,
             "items": [{
@@ -1490,6 +1496,7 @@ async def build_cases_response(request):
                 "rarity": item["rarity"],
                 "image_url": item["image_url"],
                 "market_price_minor": item["market_price_minor"],
+                "value_minor": item["value_minor"],
                 "wear": item["wear"],
                 "stattrak": item["stattrak"],
                 "souvenir": item["souvenir"],
@@ -1563,6 +1570,7 @@ async def open_case(request):
                         selected = item
                         break
                 selected = dict(selected)
+                selected["value_minor"] = selected["value_minor"] or cs2_virtual_value(selected["rarity"])
                 if not selected["image_url"]:
                     cached_skins = CS2_CATALOG_CACHE.get("skins", [])
                     selected_name = str(selected.get("name") or "").strip().casefold()
@@ -2475,7 +2483,7 @@ async def get_inventory(request):
             "id": row["id"], "item_type": row["item_type"],
             "item_name": row["item_name"], "rarity": row["rarity"],
             "image_url": row["image_url"],
-            "value_minor": market_minor or row["value_minor"],
+            "value_minor": market_minor or row["value_minor"] or cs2_virtual_value(row["rarity"]),
             "demo_value_minor": cs2_virtual_value(row["rarity"]),
             "market_price_minor": market_minor,
             "market_price_stale": bool(market_minor and refresh_due),
@@ -2647,7 +2655,7 @@ async def load_cs2_catalog(kind: str):
 
 def steam_price_to_minor(value):
     """Parse a localized Steam RUB price into kopecks without guessing missing values."""
-    if not value:
+    if not value or "-" in str(value):
         return None
     raw = re.sub(r"[^0-9,\.]", "", str(value))
     if not raw:
@@ -2702,7 +2710,9 @@ async def _save_market_price_updates(updates):
                 fetched_at=EXCLUDED.fetched_at,
                 price_source=EXCLUDED.price_source,
                 image_url=COALESCE(EXCLUDED.image_url, cs2_steam_prices.image_url)
+            WHERE cs2_steam_prices.fetched_at IS NULL OR EXCLUDED.fetched_at >= cs2_steam_prices.fetched_at
         """, updates)
+    invalidate_cases()
     return len(updates)
 
 
@@ -2773,7 +2783,7 @@ async def _fetch_openskin_prices(session, batch):
             usd_price = Decimal(str(price))
         except (InvalidOperation, TypeError, ValueError):
             continue
-        if usd_price <= 0:
+        if not usd_price.is_finite() or usd_price <= 0:
             continue
         updated_at = _parse_market_timestamp(item.get("updated_at") or payload.get("updated_at"))
         if updated_at and (now - updated_at).total_seconds() > CS2_PRICE_USABLE_TTL_SECONDS:
@@ -2953,8 +2963,34 @@ async def cs2_price_catalog_warmup():
         logger.warning("CS2 catalog price warmup failed", exc_info=True)
 
 
+async def upgrade_catalog(local=False):
+    """Keep virtual upgrades available with the active cases during provider outages."""
+    if not local:
+        try:
+            catalog = await load_cs2_catalog("skins")
+            if catalog:
+                return catalog
+        except web.HTTPServiceUnavailable:
+            logger.warning("Upgrade catalog unavailable, using active case items")
+    async with db.acquire() as conn:
+        rows = await conn.fetch("""
+            SELECT DISTINCT ON (COALESCE(i.market_hash_name, i.name))
+                   i.id, i.name, i.rarity, i.image_url, i.market_hash_name,
+                   i.wear, i.phase, i.stattrak, i.souvenir, i.value_minor
+            FROM case_items i JOIN cases c ON c.id=i.case_id
+            WHERE i.is_active AND c.active AND c.price_minor=0
+            ORDER BY COALESCE(i.market_hash_name, i.name), i.id
+        """)
+    return [dict(row, id=f"local:{row['id']}", item_type="skin",
+                 market_hash_name=row["market_hash_name"] or "",
+                 wear=row["wear"] or "", phase=row["phase"] or "",
+                 value_minor=row["value_minor"] or cs2_virtual_value(row["rarity"]))
+            for row in rows]
+
+
 async def get_cs2_skins(request):
-    catalog = await load_cs2_catalog("skins")
+    catalog = (await upgrade_catalog() if "demo_min" in request.query
+               else await load_cs2_catalog("skins"))
     query = request.query.get("q", "").strip().casefold()[:80]
     wear_filter = request.query.get("wear", "").strip().casefold()
     rarity_filter = request.query.get("rarity", "").strip().casefold()
@@ -3004,6 +3040,16 @@ async def get_cs2_skins(request):
     if souvenir_only:
         items = [x for x in items if x.get("souvenir")]
 
+    # Apply demo bounds before pagination, independently of market quotes.
+    if "demo_min" in request.query or "demo_max" in request.query:
+        try:
+            low = int(request.query.get("demo_min", "0"))
+            high = int(request.query.get("demo_max", "10000000"))
+        except ValueError:
+            raise web.HTTPBadRequest(text="Укажите числовой диапазон баллов")
+        if not 0 <= low <= high <= 10000000:
+            raise web.HTTPBadRequest(text="Проверьте диапазон баллов")
+        items = [x for x in items if low <= cs2_virtual_value(x.get("rarity")) <= high]
     all_prices = {}
     price_pending_count = 0
     if items and (
@@ -3051,6 +3097,8 @@ async def get_cs2_skins(request):
                 else (all_prices.get(x["market_hash_name"]) or 0),
             )
         )
+    elif sort in {"demo_asc", "demo_desc"}:
+        items.sort(key=lambda x: cs2_virtual_value(x.get("rarity")), reverse=sort=="demo_desc")
     elif sort == "rarity":
         items.sort(key=lambda x: x.get("rarity", ""))
     else:
@@ -3241,6 +3289,13 @@ async def get_demo_claim_status(request):
     return web.json_response({"claimed_today": bool(claimed)})
 
 
+def upgrade_basis_points(source, target):
+    """Integer hundredths of a percent, rounded half up as in the Mini App."""
+    if not 0 < source < target:
+        raise ValueError("Invalid upgrade values")
+    return min(7500, max(1, (15000 * source + target) // (2 * target)))
+
+
 async def suggest_upgrade_target(request):
     """Suggest a virtual target using the same rarity-based values as demo upgrades."""
     user = verify_telegram_user(request)
@@ -3274,20 +3329,33 @@ async def suggest_upgrade_target(request):
         source_value * raw_value if mode == "multiplier"
         else source_value * 75.0 / raw_value
     )
-    catalog = await load_cs2_catalog("skins")
-    candidates = []
+    catalog = await upgrade_catalog()
+    # For chance presets compare probabilities rather than distances in price.
+    best, candidates = None, []
     for item in catalog:
         value = cs2_virtual_value(item.get("rarity"))
-        if value > source_value:
-            candidate = dict(item)
-            candidate["demo_value_minor"] = value
-            candidate["value_minor"] = value
-            candidates.append(candidate)
+        if value <= source_value:
+            continue
+        actual = upgrade_basis_points(source_value, value) / 100 if mode == "chance" else value / source_value
+        distance = abs(actual - raw_value)
+        if best is None or distance < best:
+            best, candidates = distance, [item]
+        elif distance == best:
+            candidates.append(item)
     if not candidates:
-        raise web.HTTPConflict(text="В каталоге пока нет целей дороже выбранного предмета")
-    chosen = min(candidates, key=lambda x: abs(x["demo_value_minor"] - desired))
-    chosen["suggested_multiplier"] = round(chosen["demo_value_minor"] / source_value, 2)
-    chosen["suggested_chance_percent"] = round(source_value / chosen["demo_value_minor"] * 75, 2)
+        raise web.HTTPConflict(text="Нет скинов выше по баллам. Выбери другой исходный предмет.")
+    chosen = dict(secrets.choice(candidates))
+    value = cs2_virtual_value(chosen.get("rarity"))
+    chosen.update(demo_value_minor=value, value_minor=value,
+                  suggested_multiplier=round(value / source_value, 2),
+                  suggested_chance_percent=upgrade_basis_points(source_value, value) / 100)
+    async with db.acquire() as conn:
+        quote = await conn.fetchval("""
+            SELECT lowest_price FROM cs2_steam_prices
+            WHERE market_hash_name=$1 AND currency='RUB' AND price_source <> 'steam'
+              AND fetched_at >= NOW() - INTERVAL '7 days'
+        """, chosen.get("market_hash_name"))
+    chosen["market_price_minor"] = steam_price_to_minor(quote)
     return web.json_response({
         "item": chosen, "source_value_minor": source_value,
         "desired_target_minor": round(desired), "mode": mode, "value": raw_value,
@@ -3307,7 +3375,8 @@ async def create_upgrade_attempt(request):
         raise web.HTTPBadRequest(text="Некорректные данные апгрейда")
     if item_type not in {"skin", "case"} or not target_id:
         raise web.HTTPBadRequest(text="Некорректный тип или цель апгрейда")
-    catalog = await load_cs2_catalog("skins" if item_type == "skin" else "cases")
+    catalog = (await upgrade_catalog(local=target_id.startswith("local:"))
+               if item_type == "skin" else await load_cs2_catalog("cases"))
     target = next((x for x in catalog if str(x.get("id")) == target_id), None)
     if not target:
         raise web.HTTPNotFound(text="Целевой предмет не найден в каталоге")
@@ -3327,9 +3396,12 @@ async def create_upgrade_attempt(request):
                 raise web.HTTPConflict(text="Не удалось рассчитать виртуальную стоимость предметов")
             if target_value <= source_value:
                 raise web.HTTPBadRequest(text="Выберите цель дороже исходного предмета")
-            chance = min(75.0, max(0.01, round(source_value / target_value * 75, 2)))
+            threshold = upgrade_basis_points(source_value, target_value)
+            if data.get("expected_bps") is not None and data["expected_bps"] != threshold:
+                raise web.HTTPConflict(text="Шанс изменился. Обнови выбор и подтверди его заново.")
+            chance = threshold / 100
             roll = secrets.randbelow(10000)
-            success = roll < int(chance * 100)
+            success = roll < threshold
             await conn.execute(
                 "UPDATE user_inventory SET consumed_at=NOW() WHERE id=$1 AND user_id=$2",
                 source_id, user["id"]
@@ -3356,7 +3428,7 @@ async def create_upgrade_attempt(request):
                 RETURNING id
             """, user["id"], item_type, source_id, source["item_name"],
                  target["name"], target.get("image_url"), source_value,
-                 target_value, chance, roll, success)
+                 target_value, Decimal(threshold) / 100, roll, success)
     return web.json_response({
         "ok": True, "attempt_id": attempt_id, "success": success,
         "chance_percent": chance, "roll_percent": roll / 100.0,
@@ -3446,13 +3518,14 @@ async def get_upgrade_history(request):
     user = verify_telegram_user(request)
     async with db.acquire() as conn:
         rows = await conn.fetch("""
-            SELECT id, item_type, source_name, target_name, source_value_minor,
+            SELECT id, item_type, source_inventory_id, roll_value, source_name, target_name, source_value_minor,
                    target_value_minor, chance_percent, success, created_at
             FROM upgrade_attempts
             WHERE user_id=$1 ORDER BY id DESC LIMIT 50
         """, user["id"])
     return web.json_response({"items": [{
         "id": row["id"], "item_type": row["item_type"],
+        "source_inventory_id": row["source_inventory_id"], "roll_percent": row["roll_value"] / 100,
         "source_name": row["source_name"], "target_name": row["target_name"],
         "source_value_minor": row["source_value_minor"],
         "target_value_minor": row["target_value_minor"],
@@ -4121,9 +4194,9 @@ async def admin_save_case(request):
         reference_price_minor = int(raw_reference_price * 100)
         image_url = str(data.get("image_url","")).strip()[:1000] or None
         active = bool(data.get("active", True))
-    except (ValueError, TypeError, InvalidOperation, json.JSONDecodeError):
+    except (ValueError, TypeError, InvalidOperation, OverflowError, json.JSONDecodeError):
         raise web.HTTPBadRequest(text="Проверьте данные кейса")
-    if not title or currency not in {"RUB","EUR","USD"} or price_minor < 0 or reference_price_minor < 0:
+    if not title or currency not in {"RUB","EUR","USD"} or not 0 <= price_minor <= 10**12 or not 0 <= reference_price_minor <= 10**12:
         raise web.HTTPBadRequest(text="Название обязательно, цена не может быть отрицательной")
     if image_url and not image_url.startswith(("https://","http://")):
         raise web.HTTPBadRequest(text="Ссылка на изображение должна начинаться с http:// или https://")
@@ -4140,6 +4213,7 @@ async def admin_save_case(request):
                 INSERT INTO cases(title,description,price_minor,reference_price_minor,currency,image_url,active)
                 VALUES($1,$2,$3,$4,$5,$6,$7) RETURNING id
             """,title,description,price_minor,reference_price_minor,currency,image_url,active)
+    invalidate_cases()
     await write_audit(user["id"],"case_saved",{"case_id":saved_id})
     return web.json_response({"ok":True,"case_id":saved_id})
 
@@ -4150,6 +4224,7 @@ async def admin_toggle_case(request):
     async with db.acquire() as conn:
         active=await conn.fetchval("UPDATE cases SET active=NOT active WHERE id=$1 RETURNING active",case_id)
     if active is None: raise web.HTTPNotFound(text="Кейс не найден")
+    invalidate_cases()
     await write_audit(user["id"],"case_toggled",{"case_id":case_id,"active":active})
     return web.json_response({"ok":True,"active":active})
 
@@ -4208,6 +4283,7 @@ async def admin_save_case_item(request):
                 VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12) RETURNING id
             """,case_id,name,rarity,weight,image_url,value_minor,market_hash_name,
                 wear,stattrak,souvenir,phase,active)
+    invalidate_cases()
     await write_audit(user["id"],"case_item_saved",{"case_id":case_id,"item_id":saved_id})
     return web.json_response({"ok":True,"item_id":saved_id})
 
@@ -4222,6 +4298,7 @@ async def admin_toggle_case_item(request):
             WHERE id=$1 AND case_id=$2 RETURNING is_active
         """,item_id,case_id)
     if active is None: raise web.HTTPNotFound(text="Предмет не найден")
+    invalidate_cases()
     await write_audit(user["id"],"case_item_toggled",{"case_id":case_id,"item_id":item_id,"active":active})
     return web.json_response({"ok":True,"active":active})
 
@@ -5282,10 +5359,9 @@ async def cmd_cases_start(message: types.Message):
         ])
 
     await message.answer(
-        "Добро пожаловать в QR CASES!\n\n"
-        "Отдельный магазин CS2: кейсы, апгрейд, инвентарь, авторские кейсы и лента выпадений.\n"
-        "Авторизация Steam и приватный доступ будут добавлены отдельным этапом.\n\n"
-        "Нажмите кнопку ниже, чтобы открыть магазин.",
+        "Добро пожаловать в ShirpDrop!\n\n"
+        "Открывай кейсы бесплатно, собирай скины и пробуй апгрейды. "
+        "Цены справочные. Предметы виртуальные, без вывода в Steam.",
         reply_markup=InlineKeyboardMarkup(inline_keyboard=buttons),
     )
 
@@ -5293,7 +5369,7 @@ async def cmd_cases_start(message: types.Message):
 @cases_dp.message(Command("help"))
 async def cmd_cases_help(message: types.Message):
     await message.answer(
-        "QR CASES — отдельный магазин CS2.\n"
+        "ShirpDrop — бесплатные демо-кейсы CS2.\n"
         "/start — открыть кейсы\n"
         "/help — помощь"
     )
@@ -5778,29 +5854,34 @@ async def claim_weekly_reward(request):
 # ============================================================
 
 async def on_startup(app: web.Application):
+
+    if not PUBLIC_BASE_URL.startswith("https://"):
+        raise RuntimeError("PUBLIC_BASE_URL должен начинаться с https://")
+    if BOT_TOKEN and CASES_BOT_TOKEN == BOT_TOKEN:
+        raise RuntimeError("Для ShirpDrop нужен отдельный CASES_BOT_TOKEN")
+
+    if not WEBHOOK_SECRET and not (CASES_ONLY and CASES_WEBHOOK_SECRET):
+        raise RuntimeError("Не задан WEBHOOK_SECRET")
+    if cases_bot and not CASES_APP_URL.startswith("https://"):
+        raise RuntimeError("Для CASES_APP_URL необходим https://")
     await init_db()
 
-    if not PUBLIC_BASE_URL:
-        raise RuntimeError("Не задан PUBLIC_BASE_URL")
-
-    if not WEBHOOK_SECRET:
-        raise RuntimeError("Не задан WEBHOOK_SECRET")
-
-    # The digital-products bot always opens its own storefront.
-    bot_identity = await bot.get_me()
-    logger.info("Telegram bot identity: @%s (id=%s)", bot_identity.username, bot_identity.id)
-    await bot.set_chat_menu_button(
-        menu_button=MenuButtonWebApp(
-            text="Открыть магазин",
-            web_app=WebAppInfo(url=f"{PUBLIC_BASE_URL}/"),
+    if bot:
+        # The digital-products bot always opens its own storefront.
+        bot_identity = await bot.get_me()
+        logger.info("Telegram bot identity: @%s (id=%s)", bot_identity.username, bot_identity.id)
+        await bot.set_chat_menu_button(
+            menu_button=MenuButtonWebApp(
+                text="Открыть магазин",
+                web_app=WebAppInfo(url=f"{PUBLIC_BASE_URL}/"),
+            )
         )
-    )
 
-    await bot.set_webhook(
-        url=f"{PUBLIC_BASE_URL}{WEBHOOK_PATH}",
-        secret_token=WEBHOOK_SECRET,
-        allowed_updates=dp.resolve_used_update_types(),
-    )
+        await bot.set_webhook(
+            url=f"{PUBLIC_BASE_URL}{WEBHOOK_PATH}",
+            secret_token=WEBHOOK_SECRET,
+            allowed_updates=dp.resolve_used_update_types(),
+        )
 
     if cases_bot:
         cases_identity = await cases_bot.get_me()
@@ -5842,18 +5923,25 @@ async def on_cleanup(app: web.Application):
     if db is not None:
         await db.close()
 
-    await bot.session.close()
+    if bot:
+        await bot.session.close()
     if cases_bot:
         await cases_bot.session.close()
 
 
 @web.middleware
 async def store_boundary_middleware(request: web.Request, handler):
+    if CASES_ONLY and request.path in {"/index.html", "/admin/finance"}:
+        raise web.HTTPNotFound()
     if request.path.startswith("/api/"):
         mode = request.headers.get("X-Store-Mode", "digital").strip().lower()
         if mode not in {"digital", "cases"}:
             raise web.HTTPBadRequest(text="Неизвестный магазин")
 
+        if CASES_ONLY and mode != "cases":
+            raise web.HTTPNotFound()
+        if CASES_ONLY and request.path.startswith(("/api/checkout/", "/api/webhooks/", "/api/wallet/topups")):
+            raise web.HTTPNotFound()
         case_only = (
             "/api/cases", "/api/cs2", "/api/live-drops",
             "/api/creator-cases", "/api/inventory", "/api/upgrades",
@@ -5877,7 +5965,8 @@ async def store_boundary_middleware(request: web.Request, handler):
         ):
             raise web.HTTPGone(text="Эта операция недоступна в демоверсии.")
         if request.path.startswith("/api/upgrades/") and not (
-            request.path == "/api/upgrades/suggest" and request.method == "POST"
+            request.path == "/api/upgrades/history" and request.method == "GET"
+            or request.path == "/api/upgrades/suggest" and request.method == "POST"
             or request.path == "/api/upgrades/attempt" and request.method == "POST"
         ):
             raise web.HTTPGone(text="Эта операция недоступна в демоверсии.")
@@ -5921,6 +6010,7 @@ def create_app():
     app.router.add_get("/api/inventory", get_inventory)
     # Read-only upgrade target discovery used by the Mini App auto-picker.
     app.router.add_post("/api/upgrades/suggest", suggest_upgrade_target)
+    app.router.add_get("/api/upgrades/history", get_upgrade_history)
     app.router.add_post("/api/upgrades/attempt", create_upgrade_attempt)
     app.router.add_get("/api/wallet", get_wallet)
     app.router.add_get("/api/wallet/cash", get_cash_wallet)
@@ -5967,12 +6057,13 @@ def create_app():
     )
 
     # Telegram webhooks: one dispatcher and token per independent storefront.
-    SimpleRequestHandler(
-        dispatcher=dp,
-        bot=bot,
-        secret_token=WEBHOOK_SECRET,
-    ).register(app, path=WEBHOOK_PATH)
-    setup_application(app, dp, bot=bot)
+    if bot:
+        SimpleRequestHandler(
+            dispatcher=dp,
+            bot=bot,
+            secret_token=WEBHOOK_SECRET,
+        ).register(app, path=WEBHOOK_PATH)
+        setup_application(app, dp, bot=bot)
 
     if cases_bot:
         SimpleRequestHandler(
@@ -5983,27 +6074,29 @@ def create_app():
 
     # Static Mini Apps
     async def index_handler(request):
-        response = web.FileResponse("static/index.html")
+        response = web.FileResponse(STATIC_DIR / "index.html")
         response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
         response.headers["Pragma"] = "no-cache"
         response.headers["Expires"] = "0"
         return response
 
     async def cases_page_handler(request):
-        return web.FileResponse("static/cases.html")
+        return web.FileResponse(STATIC_DIR / "cases.html", headers={"Cache-Control": "no-cache"})
 
     async def admin_page_handler(request):
+        if CASES_ONLY and request.query.get("store") != "cases":
+            raise web.HTTPFound("/admin?store=cases")
         # Serve only the static shell here. Telegram initData is not attached to
         # the initial document navigation; every admin API request verifies it.
-        return web.FileResponse("static/admin.html")
+        return web.FileResponse(STATIC_DIR / "admin.html")
 
     app.router.add_get("/admin/finance", admin_page_handler)
     app.router.add_get("/admin", admin_page_handler)
     app.router.add_get("/admin/", admin_page_handler)
     app.router.add_get("/cases", cases_page_handler)
     app.router.add_get("/cases/", cases_page_handler)
-    app.router.add_get("/", index_handler)
-    app.router.add_static("/", path="static", show_index=False)
+    app.router.add_get("/", cases_page_handler if CASES_ONLY else index_handler)
+    app.router.add_static("/", path=STATIC_DIR, show_index=False)
 
     app.on_startup.append(on_startup)
     app.on_cleanup.append(on_cleanup)

@@ -1,0 +1,26 @@
+services:
+  - type: web
+    name: shirpdrop
+    runtime: python
+    plan: starter
+    buildCommand: pip install -r requirements.txt
+    startCommand: python bot.py
+    healthCheckPath: /health
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.10
+      - key: CASES_ONLY
+        value: "true"
+      - key: CASES_BOT_TOKEN
+        sync: false
+      - key: ADMIN_IDS
+        sync: false
+      - key: CASES_WEBHOOK_SECRET
+        generateValue: true
+      - key: DATABASE_URL
+        fromDatabase:
+          name: shirpdrop-db
+          property: connectionString
+databases:
+  - name: shirpdrop-db
+    plan: basic-256mb

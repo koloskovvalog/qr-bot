@@ -2,7 +2,7 @@
 <html lang="ru">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#090909">
 <title>ShirpDrop — кейсы и скины CS2</title>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
@@ -945,6 +945,8 @@ body.cases-store .bottom-nav button{font-size:8px;white-space:nowrap}
 .craft-view .craft-slot img{width:40px;height:40px;object-fit:contain;flex:none;filter:drop-shadow(0 3px 4px #0009)}
 @media(max-width:520px){.skin-card img{height:105px}.craft-view .craft-skin-art{height:104px}}
 </style>
+<link rel="stylesheet" href="/showroom.css">
+<link rel="stylesheet" href="/upgrade.css">
 </head>
 <body><main>
 <header class="top"><div class="brand">SHIRP<span>DROP</span></div><div class="pill">CS2 · DIGITAL STORE</div></header>
@@ -999,21 +1001,22 @@ body.cases-store .bottom-nav button{font-size:8px;white-space:nowrap}
  <div class="purchase-table"><div class="purchase-table-head"><span>ТОВАР</span><span>СУММА</span><span>СТАТУС</span><span>ДАТА</span></div><div class="orders" id="orders"><div class="empty">Загрузка…</div></div></div>
  <div class="muted purchase-footnote">Статус заказа обновляется после его обработки. Пополнение денежного баланса доступно в профиле.</div>
 </section>
-<section id="casesView" hidden><div class="section"><h2>Кейсы CS2</h2><span class="count">КАТАЛОГ · ДЕМО</span></div>
+<section id="casesView" hidden><div class="section"><h2>Кейсы CS2</h2><span class="count" id="caseCatalogCount">Загрузка…</span><button id="savedFilter" aria-pressed="false">♡ Избранное</button></div>
 <div id="caseCatalogPanel">
 <div class="case-catalog-toolbar">
- <input id="caseSearch" class="search" type="search" placeholder="⌕  Найти кейс по названию…">
- <select id="caseSort" class="search" aria-label="Сортировка кейсов"><option value="featured">Рекомендуемые</option><option value="name">По названию</option><option value="items">Больше предметов</option><option value="newest">Сначала новые</option></select>
+ <input id="caseSearch" class="search" type="search" aria-label="Поиск кейса" placeholder="Поиск кейса">
+ <select id="caseSort" class="search" aria-label="Сортировка кейсов"><option value="featured">По умолчанию</option><option value="cheap">Сначала дешевле</option><option value="expensive">Сначала дороже</option><option value="name">По названию</option><option value="items">Больше предметов</option><option value="newest">Сначала новые</option></select>
 </div>
-<div class="case-catalog-caption"><span id="caseCatalogCount">Загружаем кейсы…</span><span>SHIRPDROP ORIGINALS · DEMO</span></div>
+<p class="price-note">Открытие бесплатно. Цены кейсов справочные. Знак ≈ означает расчётную оценку.</p>
 <div id="caseCards" class="case-catalog-grid"><div class="empty">Загрузка каталога кейсов…</div></div>
 </div>
 <div id="caseDetailPanel" class="case-detail-page" hidden>
  <button type="button" class="case-back" id="backToCases">← Все кейсы</button>
  <div id="caseStage" class="case-stage"></div>
- <div id="caseResult"></div>
+ <div id="caseResult" aria-live="polite"></div>
  <div class="case-detail-contents">
   <div class="section"><h2>Содержимое кейса</h2><span class="count">Вероятности выпадения</span></div>
+  <p class="price-note">Цены скинов в ₽. Знак ≈ означает демо-оценку без свежей котировки.</p>
   <div id="caseItems" class="case-items"><div class="empty">Загрузка…</div></div>
  </div>
  <div class="case-demo-claim-panel">
@@ -1066,7 +1069,7 @@ body.cases-store .bottom-nav button{font-size:8px;white-space:nowrap}
 <section id="inventoryView" hidden>
  <div class="section"><h2>Мой инвентарь</h2><span class="count">КОЛЛЕКЦИЯ CS2</span></div>
  <div class="inventory-toolbar"><input id="inventorySearch" class="search" placeholder="Поиск предметов…"><select id="inventoryFilter" class="search"><option value="all">Все предметы</option><option value="favorites">Избранное</option><option value="skins">Только скины</option></select><select id="inventorySort" class="search"><option value="price">Сначала дорогие</option><option value="new">Сначала новые</option></select></div>
- <div id="inventory" class="inventory"><div class="empty">Загрузка…</div></div>
+ <p class="price-note">≈ — демо-оценка. Для апгрейда используются баллы редкости.</p><div id="inventory" class="inventory"><div class="empty">Загрузка…</div></div>
 </section>
 <section id="creatorCasesView" hidden>
  <div class="section"><h2>Авторские кейсы</h2><span class="count">CREATOR CASES</span></div>
@@ -1093,63 +1096,56 @@ body.cases-store .bottom-nav button{font-size:8px;white-space:nowrap}
  <div class="notice">Бонусные баллы пока служат внутренней системой активности ShirpDrop. Реальные платежи и денежные вознаграждения отключены.</div>
 </section>
 <section id="upgradeView" hidden>
-<div class="section"><h2>Апгрейд скинов</h2><span class="count">ПОДБОР ЦЕЛИ</span></div>
-<div class="notice">Выбери предмет из инвентаря, найди желаемый скин и посмотри предварительный шанс. Сейчас это только калькулятор: предметы не списываются, реальные апгрейды не запускаются.</div>
-<div class="upgrade-wheel-panel upgrade-live-panel"><div class="upgrade-wheel-title">CS2 UPGRADE · PREVIEW</div><div class="upgrade-duel-cards"><div class="upgrade-duel-card" id="upgradeSourceCard"><small>ВАША СТАВКА</small><div class="upgrade-duel-placeholder">Выберите предмет</div><strong>Исходный предмет</strong><b>— ₽</b></div><div class="upgrade-duel-vs">VS</div><div class="upgrade-duel-card" id="upgradeTargetCard"><small>ЖЕЛАЕМАЯ ЦЕЛЬ</small><div class="upgrade-duel-placeholder">Выберите цель</div><strong>Целевой предмет</strong><b>— ₽</b></div></div><div class="upgrade-wheel-box" aria-label="Колесо шанса апгрейда"><div class="upgrade-wheel" id="upgradeWheel" style="--chance:25%"></div><div class="upgrade-wheel-pointer" id="upgradeWheelPointer"></div><div class="upgrade-wheel-center"><small>SHIRPDROP</small><b id="upgradeWheelMultiplier">ВЫБЕРИ ЦЕЛЬ</b></div></div><div class="upgrade-wheel-chance"><strong id="upgradeWheelPercent">—%</strong><span>РАСЧЁТНЫЙ ШАНС</span></div><div class="upgrade-live-controls"><div class="upgrade-wheel-status" id="upgradeWheelStatus">Выбери предмет и цель — колесо покажет шанс</div><div class="upgrade-wheel-legend"><span>Успех</span><span>Неудача</span></div><button class="goldbtn" id="doUpgrade" disabled>✦ Запустить апгрейд</button><div id="upgradeResult"></div></div></div>
-<div class="upgrade-panel">
-<label class="muted">Режим улучшения</label>
-<select id="upgradeMode" class="search"><option value="skin">Оружие и скины</option><option value="case">Кейсы</option></select>
-<label class="muted">Предмет для ставки</label>
-<select id="upgradeSource" class="search" aria-hidden="true" tabindex="-1" style="display:none"><option value="">Загрузка инвентаря…</option></select>
-<div class="upgrade-source-picker"><div class="upgrade-source-picker-head"><strong>Твой инвентарь</strong><span id="upgradeSourceCount">0 предметов</span></div><input id="upgradeSourceSearch" class="search" type="search" placeholder="Найти свой скин…"><div id="upgradeSourceCards" class="upgrade-source-grid"><div class="empty">Загрузка инвентаря…</div></div></div>
-<div id="upgradeSourceInfo" class="muted">Выбери предмет из инвентаря.</div>
-<div class="upgrade-preset-panel">
- <div class="preset-heading">Быстрый выбор цели</div>
- <div class="preset-label">Множитель</div>
- <div class="preset-row" id="upgradeMultiplierPresets">
-  <button type="button" data-upgrade-mult="1.5">1.5X</button><button type="button" data-upgrade-mult="2">2X</button><button type="button" data-upgrade-mult="3">3X</button><button type="button" data-upgrade-mult="4">4X</button><button type="button" data-upgrade-mult="5">5X</button><button type="button" data-upgrade-mult="8">8X</button><button type="button" data-upgrade-mult="10">10X</button>
+ <div class="au-head"><h2>Апгрейд</h2><button id="auHistory">↺ История</button></div>
+ <div class="au-stage">
+  <div class="au-dial" id="auDial">
+   <div class="au-needle" id="auNeedle"></div>
+   <div class="au-core"><small id="auCaption">ШАНС УСПЕХА</small><strong id="auChance">—</strong><span id="auRatio">Выбери цель</span></div>
+  </div>
+  <div class="au-pair">
+   <button id="auSource" aria-label="Выбрать свой предмет"></button>
+   <button id="auTarget" aria-label="Выбрать цель"></button>
+  </div>
  </div>
- <div class="preset-label">Желаемый шанс</div>
- <div class="preset-row" id="upgradeChancePresets">
-  <button type="button" data-upgrade-chance="20">20%</button><button type="button" data-upgrade-chance="35">35%</button><button type="button" data-upgrade-chance="50">50%</button><button type="button" data-upgrade-chance="65">65%</button><button type="button" data-upgrade-chance="70">70%</button>
+ <div id="auControls">
+  <div class="au-row" id="auQuick"><button data-factor="1.5">×1,5</button><button data-factor="2">×2</button><button data-factor="3">×3</button><button data-factor="5">×5</button><button id="auCustom">Свой</button></div>
+  <div class="au-row" id="auOdds"><button data-odds="10">10%</button><button data-odds="20">20%</button><button data-odds="35">35%</button><button data-odds="50">50%</button></div>
  </div>
- <details class="upgrade-custom"><summary>Персональная настройка X и процентов</summary>
-  <div class="custom-upgrade-grid"><label>Свой множитель (X)<input id="upgradeCustomMultiplier" type="number" min="1.01" max="500" step="0.01" value="2"></label><button type="button" id="applyCustomMultiplier">Подобрать по X</button>
-  <label>Свой шанс (%)<input id="upgradeCustomChance" type="number" min="0.1" max="74.99" step="0.1" value="35"></label><button type="button" id="applyCustomChance">Подобрать по %</button></div>
- </details>
- <div class="muted" id="upgradePresetStatus">Демо-расчёт по виртуальной оценке редкости: стоимость ставки / стоимость цели × 75%. Результат определяет сервер.</div>
-</div>
-<div class="upgrade-chance" id="upgradeChance">—%</div>
-<div class="muted" id="upgradeTargetInfo" style="text-align:center">Выбери цель улучшения</div>
-</div>
-<div class="upgrade-target-tools">
- <input class="search" id="upgradeSearch" type="search" placeholder="Найди скин: AK-47, AWP, нож…">
- <div class="skin-tools">
-  <input id="upgradeMinPrice" type="number" min="1" max="100000" step="1" placeholder="Демо-оценка от, ₽">
-  <input id="upgradeMaxPrice" type="number" min="1" max="100000" step="1" placeholder="Демо-оценка до, ₽">
+ <p id="auMessage" aria-live="polite"></p>
+ <button id="auGo" class="au-main" disabled>Выбрать предмет</button>
+ <div class="au-head au-options"><label><input id="auFast" type="checkbox"> Без анимации</label><button id="auHelp">Как это работает?</button></div>
+ <dialog id="auDialog" aria-labelledby="auTitle">
+  <div class="au-head"><h3 id="auTitle"></h3><button id="auClose" aria-label="Закрыть">✕</button></div>
+  <div id="auBody"></div>
+ </dialog>
+ <template id="auFilters">
+  <input id="auQuery" type="search" aria-label="Поиск" placeholder="Поиск по названию">
+  <details id="auFiltersMore"><summary>Фильтры и сортировка</summary>
+   <div class="au-fields">
+    <select aria-label="Сортировка" id="auOrder"><option value="demo_asc">Сначала ближе</option><option value="demo_desc">Больше баллов</option><option value="name">По названию</option></select>
+      <input id="upgradeMinPrice" type="number" min="1" max="100000" step="1" placeholder="От баллов">
+  <input id="upgradeMaxPrice" type="number" min="1" max="100000" step="1" placeholder="До баллов">
   <select id="upgradeWear"><option value="">Любой износ</option><option>Factory New</option><option>Minimal Wear</option><option>Field-Tested</option><option>Well-Worn</option><option>Battle-Scarred</option></select>
   <select id="upgradeRarity"><option value="">Любая редкость</option><option>Consumer Grade</option><option>Industrial Grade</option><option>Mil-Spec Grade</option><option>Restricted</option><option>Classified</option><option>Covert</option><option>Contraband</option></select>
-  <label class="skin-check"><input id="upgradeStatTrak" type="checkbox"> StatTrak™</label>
-  <label class="skin-check"><input id="upgradeSouvenir" type="checkbox"> Souvenir</label>
-  <select id="upgradeSort"><option value="name">По названию</option><option value="rarity">По редкости</option><option value="price_asc">Сначала дешевле</option><option value="price_desc">Сначала дороже</option></select>
- </div>
- <div class="muted" id="upgradePriceNote">Демо-оценка по редкости. Рыночные котировки не влияют на шанс и результат.</div>
-</div>
-<div class="section"><h2>Выбери целевой скин</h2><span class="count" id="upgradeTargetCount"></span></div>
-<div id="upgradeTargets" class="grid"><div class="empty">Введи минимум 2 символа для поиска по всему каталогу CS2.</div></div>
-<button class="goldbtn skin-loadmore" id="upgradeLoadMore" hidden>Загрузить ещё</button>
+  <label ><input id="upgradeStatTrak" type="checkbox"> StatTrak™</label>
+  <label ><input id="upgradeSouvenir" type="checkbox"> Souvenir</label>
 
-
+    <button id="auReset">Сбросить</button>
+   </div>
+  </details>
+  <div id="auCount" role="status"></div><div class="au-grid" id="auList"></div>
+  <button id="auMore" hidden>Показать ещё</button>
+ </template>
 </section>
 <div class="cartbar" id="cartbar" hidden><div><div class="cartmeta" id="cartCount">Корзина · 0</div><div class="muted" id="cartTotal"></div></div><div class="cart-actions"><button class="cart-clear" id="clearCart" type="button">Очистить</button><button class="goldbtn" id="checkout">Оформить заказ</button></div></div>
 <div class="notice">Важно: оформление заказа не означает оплату. Оплата считается подтверждённой только после фактической проверки поступления средств. Перед запуском продаж укажите достоверные сведения о продавце, товарах, условиях оплаты, сроках исполнения, контактах и возвратах.</div>
 <nav class="bottom-nav" id="bottomNav" aria-label="Основная навигация">
  <button type="button" data-nav="catalog" class="active" aria-label="Главная"><span>⌂</span>Главная</button>
- <button type="button" data-nav="cases"><span>▣</span>Кейсы</button>
- <button type="button" data-nav="upgrade"><span>✦</span>Апгрейд</button>
- <button type="button" data-nav="crafting"><span>⚒</span>Сборка</button>
- <button type="button" data-nav="inventory"><span>◇</span>Инвентарь</button>
- <button type="button" data-nav="profile"><span>♙</span>Профиль</button>
+ <button type="button" data-nav="cases"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M3 8h18v12H3z M8 8V5h8v3 M3 13h18 M12 12v3"/></svg>Кейсы</button>
+ <button type="button" data-nav="upgrade"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M4 13l8-8 8 8M4 20l8-8 8 8"/></svg>Апгрейд</button>
+ <button type="button" data-nav="crafting"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M3 7l9-4 9 4-9 5z M3 12l9 5 9-5 M3 17l9 5 9-5"/></svg>Сборка</button>
+ <button type="button" data-nav="inventory"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M3 4h7v7H3z M14 4h7v7h-7z M3 15h7v6H3z M14 15h7v6h-7z"/></svg>Инвентарь</button>
+ <button type="button" data-nav="profile"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M16 8a4 4 0 1 1-8 0 4 4 0 0 1 8 0 M4 21a8 7 0 0 1 16 0"/></svg>Профиль</button>
 </nav>
 </main><div class="toast" id="toast"></div>
 <script>
@@ -1245,25 +1241,21 @@ async function loadHomeCaseHighlights(){
   host.querySelectorAll("[data-home-case]").forEach(b=>b.onclick=()=>{homeCasePendingId=Number(b.dataset.homeCase);switchTab("cases")});
  }catch(e){host.innerHTML='<div class="empty">Не удалось загрузить кейсы.</div>'}
 }
-let caseSearchTimer=null;
-function renderCaseCards(){
- const host=$("caseCards");if(!host)return;
- const q=($("caseSearch")?.value||"").trim().toLowerCase();
- const sort=$("caseSort")?.value||"featured";
- let list=casesData.filter(c=>!q||(c.title+" "+(c.description||"")).toLowerCase().includes(q));
- if(sort==="name")list.sort((a,b)=>a.title.localeCompare(b.title,"ru"));
- if(sort==="items")list.sort((a,b)=>(b.items_total||b.items?.length||0)-(a.items_total||a.items?.length||0));
- if(sort==="newest")list.sort((a,b)=>Number(b.id)-Number(a.id));
- $("caseCatalogCount").textContent=list.length+" из "+casesData.length+" кейсов";
- if(!list.length){host.innerHTML='<div class="empty">По запросу ничего не найдено. Попробуй другое название.</div>';return}
- host.innerHTML=list.map(c=>{
-  const count=Number(c.items_total||c.items?.length||0);
-  return '<button class="case-card '+(Number($("caseStage").dataset.caseId)===Number(c.id)?'selected':'')+'" type="button" data-case-select="'+esc(c.id)+'">'+
-   '<div class="case-card-art">'+(c.image_url?'<img src="'+esc(c.image_url)+'" alt="'+esc(c.title)+'" loading="lazy" onerror="this.hidden=true;this.parentElement.classList.add(\'no-image\')">':'<span>CS2</span>')+'</div>'+
-   '<div class="case-card-info"><div class="case-card-kicker"><span>SHIRPDROP • CS2 DROP</span><span>'+('КАТАЛОГ')+'</span></div><strong>'+esc(c.title)+'</strong>'+
-   '<div class="case-card-bottom"><span>'+count+' предметов</span><b>'+(Number(c.reference_price_minor||0)>0?'ориентир '+money(c.reference_price_minor,"RUB"):'ОТКРЫТИЕ СКОРО')+'</b></div></div></button>';
- }).join("");
- host.querySelectorAll("[data-case-select]").forEach(b=>b.onclick=()=>selectCase(b.dataset.caseSelect));
+let caseSearchTimer=null,priceRefreshTimer=null;
+async function refreshVisiblePrices(){
+ if(document.hidden||$("casesView").hidden||opening||casesLoadPromise)return;
+ try{
+  const d=await api("/api/cases",{cache:"no-store"});
+  if(!d.items?.length||opening||casesLoadPromise)return;
+  casesData=d.items;casesLoadedAt=Date.now();
+  renderCaseCards();
+  const current=casesData.find(c=>c.id===Number($("caseStage").dataset.caseId));
+  if(current&&!$("caseDetailPanel").hidden){
+   renderCaseItems(current);
+   const quote=document.querySelector(".caseQuote strong");
+   if(quote)quote.textContent=casePrice(current);
+  }
+ }catch{ /* Keep the last successful prices on screen. */ }
 }
 function updateDemoClaimButton(){
  const c=casesData.find(x=>x.id===Number($("caseStage").dataset.caseId));
@@ -1292,29 +1284,53 @@ async function loadDemoClaimStatus(){
 }
 function selectCase(caseId){
  const c=casesData.find(x=>x.id===Number(caseId));if(!c)return;
- $("caseStage").dataset.caseId=c.id;
- const demoClaim=$("claimDemoCase");
- updateDemoClaimButton();
+ if(opening)return;
+ catalogScroll=window.scrollY;
+ const stage=$("caseStage");
+ stage.dataset.caseId=c.id;
  $("caseCatalogPanel").hidden=true;$("caseDetailPanel").hidden=false;
- $("caseStage").innerHTML=
-  '<div class="case-detail-heading"><div class="case-detail-cover">'+(c.image_url?'<img src="'+esc(c.image_url)+'" alt="'+esc(c.title)+'" onerror="this.hidden=true;this.parentElement.classList.add(\'no-image\')">':'<span>CS2</span>')+'</div>'+
-  '<div class="case-detail-info"><div class="case-stage-kicker"><span>SHIRPDROP • CS2 DROP</span><span>'+('КАТАЛОГ')+'</span></div>'+
-  '<h2 class="case-caption">'+esc(c.title)+'</h2><p class="case-sub">'+esc(c.description||"Состав и предметы этого кейса")+'</p>'+
-  '<div class="case-stage-meta"><span>✦ '+Number(c.items_total||c.items.length)+' предметов</span><span>'+(Number(c.reference_price_minor||0)>0?'Ориентир цены: '+money(c.reference_price_minor,"RUB"):'Цена уточняется')+'</span>'+('')+'</div></div></div>'+
-   '<div class="case-preview"><div class="case-preview-head"><strong>Что может выпасть</strong><span>'+Number(c.items_total||c.items.length)+' предметов в кейсе</span></div><div class="case-preview-grid" id="casePreviewItems"></div><button type="button" class="case-preview-more" id="casePreviewMore">Посмотреть весь состав ↓</button></div>'+
-  '<div class="case-open-controls"><div class="case-stage-meta"><span>БЕСПЛАТНО · DEMO</span><span>Без денежных ставок</span><span>До 5 открытий за раз</span></div><label class="case-open-count-label" for="caseOpenCount">Количество кейсов</label><select id="caseOpenCount" class="case-open-count"><option value="1">1 кейс</option><option value="2">2 кейса</option><option value="3">3 кейса</option><option value="4">4 кейса</option><option value="5">5 кейсов</option></select><div class="case-open-buttons"><button type="button" class="goldbtn" id="openCase">✦ Открыть с рулеткой</button><button type="button" class="buy" id="quickOpenCase">Быстрое открытие</button></div><p class="muted">Результат определяет сервер. Предметы виртуальные: они не поступают в Steam и не имеют денежной стоимости.</p></div>'+
-  '<div id="caseReel" class="case-reel" hidden></div>';
- $("backToCases").onclick=()=>{$("caseDetailPanel").hidden=true;$("caseCatalogPanel").hidden=false;$("caseResult").innerHTML="";};
- $("openCase").onclick=()=>openCase("spin");$("quickOpenCase").onclick=()=>openCase("quick");
- renderCaseCards();renderCaseItems(c.items||[]);renderCasePreview(c.items||[]);
- if(c.items_total>c.items.length){$("caseItems").insertAdjacentHTML("beforeend",'<div class="empty">Показаны '+c.items.length+' из '+c.items_total+' предметов. Шансы рассчитаны по полному составу кейса.</div>')}
- window.scrollTo?.({top:0,behavior:"smooth"});
+ $("caseResult").replaceChildren();
+ syncBack();
+ updateDemoClaimButton();
+ const enabled=canOpen(c);
+ stage.innerHTML=`<div class="heroArt" style="--ink:${caseTint(c)}">${cover(c)}</div>
+  <h2>${esc(c.title)}</h2>
+  <div class="caseQuote"><strong>${casePrice(c)}</strong> ${c.reference_source==="estimate"?"оценка по составу":"справочная цена"}</div>
+  <div class="muted">${itemCount(c.items_total??c.items?.length??0)} · ${enabled?"Бесплатно":"Только просмотр"}</div>
+  <div class="case-open-controls">
+   ${enabled&&initData?`<div role="group" aria-label="Количество кейсов" class="numbers">
+    ${[1,2,3,4,5].map(n=>'<button data-qty="'+n+'" aria-pressed="'+(n===1)+'">×'+n+'</button>').join("")}
+   </div>
+   <div class="case-open-buttons"><button class="goldbtn" id="openCase">С рулеткой</button><button class="buy" id="quickOpenCase">Быстро</button></div>`:enabled?"Открой приложение в Telegram, чтобы открыть кейс.":"Открытие недоступно."}
+   <p class="muted">Списания нет. Предметы виртуальные, без вывода в Steam.</p>
+  </div>
+  <div id="caseReel" class="case-reel" hidden></div>
+  ${c.description?'<p class="muted">'+esc(c.description)+'</p>':""}`;
+ $("backToCases").onclick=()=>{
+  if(opening)return;
+  $("caseDetailPanel").hidden=true;$("caseCatalogPanel").hidden=false;
+  $("caseResult").replaceChildren();stage.replaceChildren();delete stage.dataset.caseId;
+  syncBack();window.scrollTo({top:catalogScroll,behavior:"instant"});
+ };
+ stage.querySelectorAll("[data-qty]").forEach(b=>b.onclick=()=>{
+  stage.querySelectorAll("[data-qty]").forEach(x=>x.setAttribute("aria-pressed",String(x===b)));
+ });
+ if(enabled&&initData){
+  $("openCase").onclick=()=>openCase("spin");$("quickOpenCase").onclick=()=>openCase("quick");
+ }
+ renderCaseItems(c);
+
+ window.scrollTo({top:0,behavior:"instant"});
 }
 async function loadCases(force=false){
  if(!force&&casesData.length&&Date.now()-casesLoadedAt<60000){renderCaseCards();if(homeCasePendingId){const c=casesData.find(x=>x.id===Number(homeCasePendingId));if(c)selectCase(c.id);homeCasePendingId=null;}return}
  if(casesLoadPromise)return casesLoadPromise;
  casesLoadPromise=(async()=>{try{
   const d=await api("/api/cases");casesData=d.items||[];casesLoadedAt=Date.now();
+  if(casesData.some(c=>c.items?.some(i=>!i.market_price_minor))){
+   clearTimeout(priceRefreshTimer);
+   priceRefreshTimer=setTimeout(refreshVisiblePrices,35000);
+  }
   $("caseSearch").oninput=()=>{clearTimeout(caseSearchTimer);caseSearchTimer=setTimeout(renderCaseCards,60)};
   $("caseSort").onchange=renderCaseCards;
   if(!casesData.length){$("caseCatalogCount").textContent="0 кейсов";$("caseCards").innerHTML='<div class="empty">Пока нет доступных кейсов.</div>';$("caseStage").innerHTML='<div class="empty">Кейсы скоро появятся.</div>';return}
@@ -1338,12 +1354,9 @@ function skinMetaTags(x){
  if(x.phase)tags.push('<span class="skin-tag">'+esc(x.phase)+'</span>');
  return tags.length?'<div class="skin-meta">'+tags.join("")+'</div>':'';
 }
-function renderCasePreview(items){
- const host=$("casePreviewItems");if(!host)return;
- host.innerHTML=items.slice(0,6).map(i=>'<div class="case-preview-item">'+(i.image_url?'<img src="'+esc(i.image_url)+'" alt="'+esc(i.name)+'" loading="lazy" onerror="this.hidden=true">':'<div class="case-preview-fallback">CS2</div>')+'<strong>'+esc(i.name)+'</strong><span>'+esc(i.rarity)+'</span><b>'+(i.market_price_minor?money(i.market_price_minor,"₽"):"Цена уточняется")+'</b><small>Вес в составе '+Number(i.chance_percent).toFixed(2)+'%</small></div>').join("");
- const more=$("casePreviewMore");if(more)more.onclick=()=> $("caseItems").scrollIntoView({behavior:"smooth",block:"start"});
+function renderCaseItems(c){$("caseItems").innerHTML=(c.items||[]).map(i=>'<div class="case-item">'+(i.image_url?'<img class="item-thumb" src="'+esc(i.image_url)+'" alt="'+esc(i.name)+'" onerror="this.hidden=true;this.nextElementSibling.hidden=false"><div class="item-thumb-placeholder" hidden>CS2</div>':'<div class="item-thumb-placeholder">CS2</div>')+'<span class="rarity">'+esc(i.rarity)+'</span><strong>'+esc(i.name)+'</strong>'+skinMetaTags(i)+'<div class="case-chance">'+(skinPrice(i))+'</div><small>Шанс '+Number(i.chance_percent).toFixed(2)+'%</small></div>').join("");
+ if(c.items_total>c.items.length)$("caseItems").insertAdjacentHTML("beforeend",'<div class="empty">Показаны '+c.items.length+' из '+c.items_total+' предметов. Шансы рассчитаны по полному составу.</div>');
 }
-function renderCaseItems(items){$("caseItems").innerHTML=items.map(i=>'<div class="case-item">'+(i.image_url?'<img class="item-thumb" src="'+esc(i.image_url)+'" alt="'+esc(i.name)+'" onerror="this.hidden=true;this.nextElementSibling.hidden=false"><div class="item-thumb-placeholder" hidden>CS2</div>':'<div class="item-thumb-placeholder">CS2</div>')+'<span class="rarity">'+esc(i.rarity)+'</span><strong>'+esc(i.name)+'</strong>'+skinMetaTags(i)+'<div class="case-chance">'+(i.market_price_minor?money(i.market_price_minor,"₽"):"Рыночная цена уточняется")+'</div><small>Вес в составе '+Number(i.chance_percent).toFixed(2)+'%</small></div>').join("")}
 async function claimDemoCase(){
  if(!initData){toast("Открой приложение через Telegram.");return}
  const c=casesData.find(x=>x.id===Number($("caseStage").dataset.caseId));
@@ -1372,42 +1385,57 @@ async function openCase(mode="spin"){
  const stage=$("caseStage"),id=stage.dataset.caseId,reel=$("caseReel");
  const quick=$("quickOpenCase"),spin=$("openCase");
  if(!id||quick.disabled||spin.disabled)return;
- const count=Math.max(1,Math.min(5,Number($("caseOpenCount")?.value||1)));
+ const count=Math.max(1,Math.min(5,Number(stage.querySelector('[data-qty][aria-pressed="true"]')?.dataset.qty||1)));
  const selectedCase=casesData.find(c=>c.id===Number(id)),pool=selectedCase?.items||[];
  if(!pool.length){toast("В этом кейсе пока нет предметов.");return}
+ opening=true;reel.hidden=true;
+ $("backToCases").disabled=true;
+ stage.querySelectorAll("[data-qty]").forEach(b=>b.disabled=true);
  quick.disabled=true;spin.disabled=true;stage.classList.add("rolling");
- $("caseResult").innerHTML='<div class="case-result"><small>'+(mode==="quick"?'ОТКРЫВАЕМ '+count+' КЕЙС(ОВ)…':'РУЛЕТКА ЗАПУЩЕНА…')+'</small><p class="muted">Сервер определяет результат каждого открытия.</p></div>';
- const cardHtml=(item,index)=>'<div class="reel-card">'+(item.image_url?'<img src="'+esc(item.image_url)+'" alt="'+esc(item.name)+'" loading="'+(Math.abs(index-38)<=6?'eager':'lazy')+'" decoding="async" onerror="this.hidden=true;this.nextElementSibling.hidden=false"><div class="reel-image-placeholder" hidden>◇</div>':'<div class="reel-image-placeholder">◇</div>')+'<strong>'+esc(item.name)+'</strong><span>'+esc(item.rarity)+'</span><b class="reel-price">'+(item.market_price_minor?money(item.market_price_minor,"₽"):"Цена уточняется")+'</b></div>';
+ $("caseResult").innerHTML='<div class="case-result"><small>'+(mode==="quick"?'ОТКРЫВАЕМ ×'+count+'…':'РУЛЕТКА ЗАПУЩЕНА…')+'</small><p class="muted">Сервер определяет результат каждого открытия.</p></div>';
+ const cardHtml=(item,index)=>'<div class="reel-card">'+(item.image_url?'<img src="'+esc(item.image_url)+'" alt="'+esc(item.name)+'" loading="'+(Math.abs(index-38)<=6?'eager':'lazy')+'" decoding="async" onerror="this.hidden=true;this.nextElementSibling.hidden=false"><div class="reel-image-placeholder" hidden>◇</div>':'<div class="reel-image-placeholder">◇</div>')+'<strong>'+esc(item.name)+'</strong><span>'+esc(item.rarity)+'</span><b class="reel-price">'+(skinPrice(item))+'</b></div>';
  try{
-  const d=await api("/api/cases/"+id+"/open",{method:"POST",body:JSON.stringify({count})});
+  const controller=new AbortController();
+  const timeout=setTimeout(()=>controller.abort(),30000);
+  let d;
+  try{d=await api("/api/cases/"+id+"/open",{method:"POST",signal:controller.signal,body:JSON.stringify({count})})}
+  finally{clearTimeout(timeout)}
   if(Number(d.case_id)!==Number(id))throw new Error("Сервер вернул результат другого кейса.");
   const wins=Array.isArray(d.items)?d.items:(d.item?[d.item]:[]);
   if(wins.length!==count)throw new Error("Сервер вернул неполный список выигрышей.");
-  if(mode==="spin"){
+  if(mode==="spin"&&!matchMedia("(prefers-reduced-motion: reduce)").matches&&!$("casesView").hidden){
    const winnerIndex=38,reelItems=Array.from({length:45},(_,n)=>pool[Math.floor(Math.random()*pool.length)]);
    reel.classList.remove("spinning","stopping");reel.hidden=false;
-   reel.innerHTML='<div class="reel-track">'+reelItems.map((item,index)=>cardHtml(item,index)).join("")+'</div>';
-   reel.classList.add("ready");
-   const track=reel.querySelector(".reel-track");reelItems[winnerIndex]=wins[0];
-   track.innerHTML=reelItems.map((item,index)=>cardHtml(index===winnerIndex?wins[0]:item,index)).join("");
-   reel.classList.remove("ready");reel.classList.add("stopping");
+   reelItems[winnerIndex]=wins[0];
+   reel.innerHTML='<div class="reel-track">'+reelItems.map(cardHtml).join("")+'</div>';
+   const track=reel.querySelector(".reel-track");
+   reel.classList.add("stopping");reveal(reel);
    const winnerCard=track.children[winnerIndex],rr=reel.getBoundingClientRect(),wr=winnerCard.getBoundingClientRect();
-   const stopX=Math.round(rr.left+reel.clientWidth/2-(wr.left+wr.width/2)),target="translateX("+stopX+"px)";
-   if(typeof track.animate==="function"){const anim=track.animate([{transform:"translateX(0px)"},{transform:target}],{duration:count>1?3200:4600,easing:"cubic-bezier(.12,.76,.14,1)",fill:"forwards"});await anim.finished;track.style.transform=target;anim.cancel();}
+   const stopX=Math.round(rr.left+rr.width/2-(wr.left+wr.width/2)),target="translateX("+stopX+"px)";
+   if(typeof track.animate==="function"){const anim=track.animate([{transform:"translateX(0px)"},{transform:target}],{duration:count>1?3200:4600,easing:"cubic-bezier(.12,.76,.14,1)",fill:"forwards"});await anim.finished.catch(()=>{});track.style.transform=target;anim.cancel();}
    else {track.style.transition="transform 4.6s cubic-bezier(.12,.76,.14,1)";void track.offsetWidth;track.style.transform=target;await new Promise(r=>setTimeout(r,4700));}
+   winnerCard.classList.add("landed");
   } else {reel.hidden=true;}
   stage.classList.remove("rolling");
   $("caseResult").innerHTML='<div class="case-results-heading"><strong>'+(wins.length===1?'ТВОЙ ВЫИГРЫШ':'ТВОИ ВЫИГРЫШИ')+'</strong><span>'+wins.length+' из '+count+'</span></div><div class="case-results-grid">'+wins.map((x,index)=>{
-   const price=x.market_price_minor?money(x.market_price_minor,"₽"):"Цена уточняется";
-   const sell=x.sell_value_minor?'<button class="sell-item" onclick="sellInventoryItem('+x.inventory_id+',true)">Продать за '+money(x.sell_value_minor,"₽")+'</button>':'<button class="sell-item" disabled>Цена уточняется</button>';
-   return '<article class="case-win-card">'+(x.image_url?'<img src="'+esc(x.image_url)+'" alt="'+esc(x.name)+'" loading="lazy">':'<div class="item-thumb-placeholder">CS2</div>')+'<small>ПРЕДМЕТ '+(index+1)+'</small><strong>'+esc(x.name)+'</strong><span>'+esc(x.rarity)+' · '+Number(x.chance_percent).toFixed(2)+'%</span>'+skinMetaTags(x)+'<b>'+price+'</b><div class="case-win-actions"><button class="case-upgrade-btn" onclick="upgradeInventoryItem('+x.inventory_id+',&quot;skin&quot;)">В апгрейд</button>'+sell+'</div></article>';
-  }).join("")+'</div><p class="case-demo-note">Виртуальные предметы демо-режима. Не являются предметами Steam и не выводятся на Steam.</p>';
-  toast(wins.length===1?"Предмет добавлен в инвентарь":wins.length+" предмета добавлены в инвентарь");
-  await showInventory();await refreshWalletBalance();
+   const price=skinPrice(x);
+   const inventoryLink='<button class="to-inventory" onclick="switchTab(&quot;inventory&quot;)">Инвентарь</button>';
+   return '<article class="case-win-card">'+(x.image_url?'<img src="'+esc(x.image_url)+'" alt="'+esc(x.name)+'" loading="lazy">':'<div class="item-thumb-placeholder">CS2</div>')+'<small>ПРЕДМЕТ '+(index+1)+'</small><strong>'+esc(x.name)+'</strong><span>'+esc(x.rarity)+' · '+Number(x.chance_percent).toFixed(2)+'%</span>'+skinMetaTags(x)+'<b>'+price+'</b><div class="case-win-actions"><button class="case-upgrade-btn" onclick="upgradeInventoryItem('+x.inventory_id+',&quot;skin&quot;)">В апгрейд</button>'+inventoryLink+'</div></article>';
+  }).join("")+'</div><p class="case-demo-note">Виртуальные предметы без вывода в Steam. ≈ — демо-оценка.</p>';
+  reveal($("caseResult"));
+  toast("В инвентарь добавлено: "+wins.length);
+
+  if(!$("inventoryView").hidden)void showInventory();
  }catch(e){
   stage.classList.remove("rolling");reel.hidden=true;
-  $("caseResult").innerHTML='<div class="case-result">'+esc(e.message)+'</div>';
- }finally{quick.disabled=false;spin.disabled=false}
+  const message=e.name==="AbortError"||e instanceof TypeError?"Связь прервалась. Проверь инвентарь перед повторным открытием.":e.message;
+  $("caseResult").innerHTML='<div class="case-result">'+esc(message)+'</div>';
+  reveal($("caseResult"));
+ }finally{
+  opening=false;$("backToCases").disabled=false;
+  stage.querySelectorAll("[data-qty]").forEach(b=>b.disabled=false);
+  quick.disabled=false;spin.disabled=false;
+ }
 }
 async function refreshWalletBalance(){
  try{const d=await api("/api/wallet");$("walletBalance").textContent=money(d.balance_minor||0,"₽");}
@@ -1420,7 +1448,7 @@ async function sellInventoryItem(id,fromCase=false){
  try{
   const d=await api("/api/inventory/"+id+"/sell",{method:"POST",body:"{}"});
   toast("Зачислено "+money(d.credited_minor,"₽")+" на виртуальный баланс");
-  await showInventory();await refreshWalletBalance();
+  void showInventory();void refreshWalletBalance();
   if(fromCase){const box=$("caseResult");if(box)box.innerHTML+='<div class="muted">Предмет продан. Виртуальный баланс пополнен.</div>';}
  }catch(e){toast(e.message);if(button)button.disabled=false;await showInventory();}
 }
@@ -1432,265 +1460,10 @@ async function showInventory(){
    $("inventory").innerHTML='<div class="empty">В инвентаре пока нет предметов.<div class="ux-empty-action"><button class="goldbtn" onclick="switchTab(\'cases\')">✦ Перейти к кейсам</button></div></div>';
    return;
   }
-  $("inventory").innerHTML=items.map(i=>'<div class="inventory-item">'+(i.image_url?'<img class="item-thumb" src="'+esc(i.image_url)+'" alt="'+esc(i.item_name)+'">':'')+'<div style="flex:1;min-width:0"><strong>'+esc(i.item_name)+'</strong><small>'+esc(i.item_type==="case"?"Кейс":"Скин")+' · '+(i.market_price_minor?money(i.market_price_minor,"₽"):"Цена уточняется")+'</small><div class="rarity">'+esc(i.rarity)+'</div>'+(i.source==="daily_demo"?'<span class="skin-tag">ДЕМО · не выводится</span>':'')+skinMetaTags(i)+'</div><div class="inventory-actions"><button class="buy" data-inv-upgrade="'+i.id+'" data-item-type="'+esc(i.item_type)+'">Апгрейд</button>'+(i.sell_value_minor?'<button class="sell-item" data-inv-sell="'+i.id+'">Продать '+money(i.sell_value_minor,"₽")+'</button>':'<button class="sell-item" disabled>Цена уточняется</button>')+'</div></div>').join("");
+  $("inventory").innerHTML=items.map(i=>'<div class="inventory-item">'+(i.image_url?'<img class="item-thumb" src="'+esc(i.image_url)+'" alt="'+esc(i.item_name)+'">':'')+'<div style="flex:1;min-width:0"><strong>'+esc(i.item_name)+'</strong><small>'+esc(i.item_type==="case"?"Кейс":"Скин")+' · '+(skinPrice(i))+'</small><div class="rarity">'+esc(i.rarity)+'</div>'+(i.source==="daily_demo"?'<span class="skin-tag">ДЕМО · не выводится</span>':'')+skinMetaTags(i)+'</div><div class="inventory-actions"><button class="buy" data-inv-upgrade="'+i.id+'" data-item-type="'+esc(i.item_type)+'">Апгрейд</button>'+(i.sell_value_minor?'<button class="sell-item" data-inv-sell="'+i.id+'">Продать '+money(i.sell_value_minor,"₽")+'</button>':'<button class="sell-item" disabled>Цена уточняется</button>')+'</div></div>').join("");
   document.querySelectorAll("[data-inv-upgrade]").forEach(b=>b.onclick=()=>upgradeInventoryItem(Number(b.dataset.invUpgrade),b.dataset.itemType));
   document.querySelectorAll("[data-inv-sell]").forEach(b=>b.onclick=()=>sellInventoryItem(Number(b.dataset.invSell),false));
  }catch(e){$("inventory").innerHTML='<div class="empty">Откройте Mini App через Telegram, чтобы увидеть инвентарь.</div>'}
-}
-function upgradeInventoryItem(id,type){
- pendingUpgradeSourceId=id;
- $("upgradeMode").value=type==="case"?"case":"skin";
- switchTab("upgrade");
-}
-
-let pendingUpgradeSourceId=null;
-let upgradeInventory=[],upgradeTargets=[],selectedUpgradeTarget=null,upgradeTargetPage=0,upgradeTargetTotal=0,upgradeTargetHasMore=false,upgradeTargetBusy=false,upgradeSearchTimer=null,upgradePresetMode=null,upgradePresetValue=null,upgradePricePollAttempts=0,upgradePricePollTimer=null,upgradePricePendingCount=0,upgradeInventoryLoadedAt=0,upgradeTargetsLoadedAt=0;
-async function loadUpgradeView(){
- if(!initData){$("upgradeTargets").innerHTML='<div class="empty">Откройте приложение через Telegram.</div>';return}
- $("doUpgrade").disabled=true;$("doUpgrade").textContent="Запустить демо-апгрейд";
- $("upgradeMode").onchange=()=>{selectedUpgradeTarget=null;upgradePresetMode=null;$("upgradeResult").innerHTML="";renderUpgradeSources();loadUpgradeTargets(true)};
- $("upgradeSearch").oninput=()=>{clearTimeout(upgradeSearchTimer);upgradeSearchTimer=setTimeout(()=>loadUpgradeTargets(true),120)};
- $("upgradeSourceSearch").oninput=renderUpgradeSources;
- $("upgradeMinPrice").onchange=()=>loadUpgradeTargets(true);
- $("upgradeMaxPrice").onchange=()=>loadUpgradeTargets(true);
- $("upgradeWear").onchange=()=>loadUpgradeTargets(true);
- $("upgradeRarity").onchange=()=>loadUpgradeTargets(true);
- $("upgradeStatTrak").onchange=()=>loadUpgradeTargets(true);
- $("upgradeSouvenir").onchange=()=>loadUpgradeTargets(true);
- $("upgradeSort").onchange=()=>loadUpgradeTargets(true);
- $("upgradeLoadMore").onclick=()=>loadUpgradeTargets(false);
- document.querySelectorAll("[data-upgrade-mult]").forEach(b=>b.onclick=()=>applyUpgradePreset("multiplier",Number(b.dataset.upgradeMult)));
- document.querySelectorAll("[data-upgrade-chance]").forEach(b=>b.onclick=()=>applyUpgradePreset("chance",Number(b.dataset.upgradeChance)));
- $("applyCustomMultiplier").onclick=()=>applyUpgradePreset("multiplier",Number($("upgradeCustomMultiplier").value));
- $("applyCustomChance").onclick=()=>applyUpgradePreset("chance",Number($("upgradeCustomChance").value));
- try{
-  const needInventory=!upgradeInventoryLoadedAt||Date.now()-upgradeInventoryLoadedAt>120000;
-  const needTargets=!upgradeTargets.length||Date.now()-upgradeTargetsLoadedAt>180000;
-  const jobs=[];
-  if(needInventory)jobs.push(api("/api/inventory").then(inv=>{upgradeInventory=inv.items||[];upgradeInventoryLoadedAt=Date.now();}));
-  if(needTargets)jobs.push(loadUpgradeTargets(true));
-  await Promise.all(jobs);
-  renderUpgradeSources();
-  if(pendingUpgradeSourceId!==null){$("upgradeSource").value=String(pendingUpgradeSourceId);pendingUpgradeSourceId=null;renderUpgradeSources();}
-  if(!needTargets)renderUpgradeTargets();
-  renderUpgradeChance();
- }catch(e){$("upgradeTargets").innerHTML='<div class="empty">'+esc(e.message)+'</div>'}
-}
-function renderUpgradeSources(){
- const type=$("upgradeMode").value,list=upgradeInventory.filter(x=>x.item_type===type);
- const currentId=Number($("upgradeSource").value)||0;
- $("upgradeSource").innerHTML=list.length?list.map(x=>'<option value="'+x.id+'">'+esc(x.item_name)+' · DEMO '+money(x.demo_value_minor||x.value_minor||0,"₽")+'</option>').join(""):'<option value="">Нет предметов этого типа в инвентаре</option>';
- if(list.some(x=>x.id===currentId))$("upgradeSource").value=String(currentId);
- const selected=list.find(x=>x.id===Number($("upgradeSource").value));
- const query=($("upgradeSourceSearch")?.value||"").toLowerCase().trim();
- const visible=list.filter(x=>!query||(x.item_name||"").toLowerCase().includes(query));
- $("upgradeSourceCount").textContent=list.length+" предметов";
- $("upgradeSourceCards").innerHTML=visible.length?visible.map(x=>'<button type="button" class="upgrade-source-card '+(selected?.id===x.id?"selected":"")+'" data-upgrade-source="'+x.id+'">'+(x.image_url?'<img src="'+esc(x.image_url)+'" alt="" loading="lazy" decoding="async" onerror="this.hidden=true;this.nextElementSibling.hidden=false"><span class="upgrade-source-fallback" hidden>CS2</span>':'<span class="upgrade-source-fallback">CS2</span>')+'<strong>'+esc(x.item_name)+'</strong><b>DEMO · '+money(x.demo_value_minor||x.value_minor||0,"₽")+'</b></button>').join(""):(list.length?'<div class="empty">Ничего не найдено по этому запросу.</div>':'<div class="empty">'+(type==="case"?'В инвентаре пока нет кейсов.':'Инвентарь пуст. Здесь появятся предметы после подключения реальной выдачи CS2.')+'</div>');
- $("upgradeSourceCards").querySelectorAll("[data-upgrade-source]").forEach(button=>button.onclick=()=>{
-  $("upgradeSource").value=button.dataset.upgradeSource;selectedUpgradeTarget=null;upgradePresetMode=null;
-  renderUpgradeSources();renderUpgradeTargets();renderUpgradeChance();
- });
- $("upgradeSource").onchange=()=>{selectedUpgradeTarget=null;upgradePresetMode=null;renderUpgradeSources();renderUpgradeTargets();renderUpgradeChance()};
- $("upgradeSourceInfo").textContent=selected?'Выбрано: '+selected.item_name+' · '+(selected.market_price_minor?money(selected.market_price_minor,"₽"):"цена уточняется"):(type==="case"?'Предметы-кейсы появятся после подключения реальной выдачи.':'Выбери предмет из своего инвентаря.');
-}
-async function applyUpgradePreset(mode,value){
- if($("upgradeMode").value!=="skin"){toast("Пресеты X и % доступны в режиме скинов");return}
- const source=currentUpgradeSource();if(!source){toast("Сначала выбери скин из инвентаря");return}
- if(!Number.isFinite(value)||value<=0){toast("Укажи корректное значение");return}
- upgradePresetMode=mode;upgradePresetValue=value;
- document.querySelectorAll("[data-upgrade-mult],[data-upgrade-chance]").forEach(b=>b.classList.toggle("active",b.dataset.upgradeMult?mode==="multiplier"&&Number(b.dataset.upgradeMult)===value:mode==="chance"&&Number(b.dataset.upgradeChance)===value));
- $("upgradePresetStatus").textContent="Подключаемся к рынку и загружаем цены…";
- $("doUpgrade").disabled=true;
- const presetButtons=[...document.querySelectorAll("[data-upgrade-mult],[data-upgrade-chance]")];
- presetButtons.forEach(b=>b.disabled=true);
- try{
-  const payload={source_inventory_id:source.id,item_type:"skin",mode,value};
-  let d=await api("/api/upgrades/suggest",{method:"POST",body:JSON.stringify(payload)});
-  // The first request queues a market batch. Poll with increasing intervals
-  // instead of hammering the API every second for up to 18 seconds.
-  const waits=[1400,2200,3200,4500];
-  for(let attempt=0;d?.pending&&attempt<waits.length;attempt++){
-   $("upgradePresetStatus").textContent=(d.message||"Получаем рыночные котировки…")+" · "+(attempt+1)+"/"+waits.length;
-   await new Promise(resolve=>setTimeout(resolve,waits[attempt]));
-   d=await api("/api/upgrades/suggest",{method:"POST",body:JSON.stringify(payload)});
-  }
-  if(!d||d.pending){
-   $("upgradePresetStatus").textContent="Цены рынка ещё обновляются. Каталог уже доступен — повтори подбор чуть позже.";
-   toast("Подбор временно ожидает котировки рынка");
-   return;
-  }
-  selectedUpgradeTarget=d.item;
-  upgradeTargets=[d.item,...upgradeTargets.filter(x=>x.id!==d.item.id)];
-  $("upgradeSearch").value="";
-  $("upgradePresetStatus").textContent="Цель найдена · X"+Number(d.item.suggested_multiplier).toFixed(2)+" · шанс "+Number(d.item.suggested_chance_percent).toFixed(2)+"% · актуальная цена рынка";
-  $("upgradeTargetCount").textContent="Автоподбор по "+(mode==="multiplier"?"X"+value:value+"%");
-  renderUpgradeTargets();renderUpgradeChance();
-  $("upgradeTargetInfo").textContent=source.item_name+" → "+d.item.name+" · X"+Number(d.item.suggested_multiplier).toFixed(2);
- }catch(e){
-  $("upgradePresetStatus").textContent=e.message;
-  toast(e.message);
- }finally{
-  presetButtons.forEach(b=>b.disabled=false);
- }
-}
-async function loadUpgradeTargets(reset=true,autoRefresh=false){
- if(upgradeTargetBusy)return;
- if(autoRefresh&&($("upgradeView").hidden||selectedUpgradeTarget))return;
- if(reset&&!autoRefresh){upgradePricePollAttempts=0;upgradePricePendingCount=0;clearTimeout(upgradePricePollTimer);}
- const type=$("upgradeMode").value;
- if(reset&&!autoRefresh){upgradeTargetPage=0;upgradeTargetTotal=0;upgradeTargets=[];selectedUpgradeTarget=null;upgradePresetMode=null;document.querySelectorAll("[data-upgrade-mult],[data-upgrade-chance]").forEach(b=>b.classList.remove("active"));}
- const q=$("upgradeSearch").value.trim();
- upgradeTargetBusy=true;$("upgradeTargets").innerHTML=reset&&!autoRefresh?'<div class="empty">Загружаем каталог CS2…</div>':$("upgradeTargets").innerHTML;
- try{
-  if(type==="case"){
-   const d=await api("/api/cs2/catalog?kind=cases&limit=160");
-   upgradeTargets=reset?(d.items||[]):upgradeTargets.concat(d.items||[]);upgradeTargetTotal=upgradeTargets.length;upgradeTargetHasMore=false;
-  }else{
-   const selectedSort=$("upgradeSort").value;
-   const params=new URLSearchParams({q,page:String(autoRefresh?Math.max(0,upgradeTargetPage-1):upgradeTargetPage),limit:"40",sort:(selectedSort==="price_asc"||selectedSort==="price_desc")?"name":selectedSort});
-   if($("upgradeWear").value)params.set("wear",$("upgradeWear").value);
-   if($("upgradeRarity").value)params.set("rarity",$("upgradeRarity").value);
-   if($("upgradeStatTrak").checked)params.set("stattrak","1");
-   if($("upgradeSouvenir").checked)params.set("souvenir","1");
-   const d=await api("/api/cs2/skins?"+params.toString());
-   upgradePricePendingCount=0;
-   if(autoRefresh){
-    const refreshed=new Map(upgradeTargets.map(x=>[String(x.id),x]));
-    (d.items||[]).forEach(x=>refreshed.set(String(x.id),{...(refreshed.get(String(x.id))||{}),...x}));
-    upgradeTargets=Array.from(refreshed.values());
-   }else{
-    upgradeTargets=reset?(d.items||[]):upgradeTargets.concat(d.items||[]);
-   }
-   upgradeTargetTotal=Number(d.total||0);
-   upgradeTargetHasMore=Boolean(d.has_more);
-   if(!autoRefresh)upgradeTargetPage=Number(d.page||0)+1;
-   $("upgradePriceNote").textContent="Демо-оценка рассчитывается по редкости скина. Рыночные котировки не влияют на шанс и результат апгрейда.";
-  }
-  upgradeTargetsLoadedAt=Date.now();
-  renderUpgradeTargets();
- }catch(e){$("upgradeTargets").innerHTML='<div class="empty">'+esc(e.message)+'</div>';toast(e.message)}
- finally{
-  upgradeTargetBusy=false;
-  $("upgradeLoadMore").hidden=type!=="skin"||!upgradeTargetHasMore;
-  $("upgradeLoadMore").textContent="Показать ещё 40 скинов";
-  $("upgradeLoadMore").disabled=upgradeTargetBusy;
-  upgradePricePendingCount=0;
-  upgradePricePollAttempts=0;
-  $("upgradePriceNote").textContent="Демо-оценка по редкости. Рыночные котировки и внешние цены не используются в шансах.";
- }
-}
-function currentUpgradeSource(){return upgradeInventory.find(x=>x.id===Number($("upgradeSource").value))}
-function renderUpgradeTargets(){
- const source=currentUpgradeSource(),q=$("upgradeSearch").value.toLowerCase().trim();
- const minValue=Number($("upgradeMinPrice").value||0)*100,maxValue=Number($("upgradeMaxPrice").value||0)*100;
- const list=upgradeTargets.filter(x=>{
-  const targetValue=Number(x.demo_value_minor||x.value_minor||0);
-  const sourceValue=Number(source?.demo_value_minor||source?.value_minor||0);
-  return (!source||!sourceValue||!targetValue||targetValue>sourceValue)&&(!minValue||targetValue>=minValue)&&(!maxValue||targetValue<=maxValue)&&(!q||(x.name+" "+x.rarity+" "+(x.weapon||"")).toLowerCase().includes(q));
- });
- const sortMode=$("upgradeSort").value;
- if(sortMode==="price_asc")list.sort((x,y)=>Number(x.demo_value_minor||x.value_minor||0)-Number(y.demo_value_minor||y.value_minor||0));
- if(sortMode==="price_desc")list.sort((x,y)=>Number(y.demo_value_minor||y.value_minor||0)-Number(x.demo_value_minor||x.value_minor||0));
- $("upgradeTargetCount").textContent=upgradePresetMode&&selectedUpgradeTarget?"Автоподбор · 1 цель":(upgradeTargetTotal?list.length+" из "+upgradeTargetTotal+" скинов":list.length+" на странице");
- if(!list.length){$("upgradeTargets").innerHTML='<div class="empty">'+(source?'Нет виртуальных целей дороже выбранного предмета. Выбери другой скин или сбрось поиск.':'Сначала выбери предмет из инвентаря.')+'</div>';$("doUpgrade").disabled=!selectedUpgradeTarget;return}
- $("upgradeTargets").innerHTML=list.map(x=>{const value=Number(x.demo_value_minor||x.value_minor||0),available=value>0;return '<button class="upgrade-target '+(selectedUpgradeTarget?.id===x.id?'selected':'')+(!available?' unpriced':'')+'" data-target="'+esc(x.id)+'" '+(!available?'disabled aria-disabled="true"':'')+'>'+(x.image_url?'<img src="'+esc(x.image_url)+'" alt="'+esc(x.name)+'" loading="lazy" decoding="async" onerror="this.hidden=true;this.nextElementSibling.hidden=false"><div class="upgrade-image-fallback" hidden>CS2</div>':'<div class="upgrade-image-fallback">CS2</div>')+'<strong>'+esc(x.name)+'</strong><small>'+esc(x.rarity)+' · '+(available?("DEMO · "+money(value,"₽")):"Нет виртуальной оценки")+'</small>'+skinMetaTags(x)+'</button>'}).join("");
- document.querySelectorAll("[data-target]").forEach(b=>b.onclick=()=>{clearTimeout(upgradePricePollTimer);upgradePricePendingCount=0;upgradePricePollAttempts=0;selectedUpgradeTarget=upgradeTargets.find(x=>x.id===b.dataset.target);upgradePresetMode=null;document.querySelectorAll("[data-upgrade-mult],[data-upgrade-chance]").forEach(p=>p.classList.remove("active"));renderUpgradeTargets();renderUpgradeChance()});
- if(!source){$("doUpgrade").disabled=true;$("upgradeChance").textContent="—%";return}
-}
-function renderUpgradeDuelCards(){
- const source=currentUpgradeSource(),target=selectedUpgradeTarget;
- const renderCard=(node,item,kind)=>{
-  if(!node)return;
-  if(!item){node.innerHTML='<small>'+kind+'</small><div class="upgrade-duel-placeholder">'+(kind==="ВАША СТАВКА"?"Выберите предмет из инвентаря":"Выберите желаемый скин")+'</div><strong>Предмет не выбран</strong><b>— ₽</b>';return}
-  const image=item.image_url?'<img src="'+esc(item.image_url)+'" alt="" loading="lazy" decoding="async" onerror="this.style.display=\'none\'">':'<div class="upgrade-duel-placeholder">CS2</div>';
-  const value=Number(item.demo_value_minor||item.value_minor||0);
-  node.innerHTML='<small>'+kind+'</small>'+image+'<strong>'+esc(item.item_name||item.name)+'</strong><b>'+(value?money(value,"₽"):"Цена уточняется")+'</b>';
- };
- renderCard($("upgradeSourceCard"),source,"ВАША СТАВКА");
- renderCard($("upgradeTargetCard"),target,"ЖЕЛАЕМАЯ ЦЕЛЬ");
-}
-function renderUpgradeChance(){
- $("doUpgrade").disabled=true;$("doUpgrade").textContent="Запустить демо-апгрейд";
- const source=currentUpgradeSource(),wheel=$("upgradeWheel");
- renderUpgradeDuelCards();
- const setEmpty=(message)=>{
-  $("upgradeChance").textContent="—%";$("upgradeWheelPercent").textContent="—%";
-  $("upgradeWheelMultiplier").textContent="ВЫБЕРИ ЦЕЛЬ";
-  wheel.style.setProperty("--chance","0%");wheel.style.transform="rotate(0deg)";
-  $("upgradeWheelStatus").textContent=message;
-  $("upgradeTargetInfo").textContent="Выбери цель улучшения";
-  $("doUpgrade").disabled=true;
- };
- if(!source||!selectedUpgradeTarget){setEmpty("Выбери предмет для ставки и целевой скин");return}
- const sourceValue=Number(source.demo_value_minor||source.value_minor||0);
- const targetValue=Number(selectedUpgradeTarget.demo_value_minor||selectedUpgradeTarget.value_minor||0);
- if(!sourceValue||!targetValue){
-  $("upgradeChance").textContent="Цена уточняется";$("upgradeWheelPercent").textContent="—%";
-  $("upgradeWheelMultiplier").textContent="ЦЕНА УТОЧНЯЕТСЯ";
-  wheel.style.setProperty("--chance","0%");
-  $("upgradeWheelStatus").textContent="Ожидаем актуальную цену предметов для точного расчёта";
-  $("upgradeTargetInfo").textContent=source.item_name+" → "+selectedUpgradeTarget.name;
-  $("doUpgrade").disabled=true;return;
- }
- if(targetValue<=sourceValue){
-  $("upgradeChance").textContent="Цель дешевле";$("upgradeWheelPercent").textContent="—%";
-  $("upgradeWheelMultiplier").textContent="ВЫБЕРИ ДОРОЖЕ";
-  wheel.style.setProperty("--chance","0%");
-  $("upgradeWheelStatus").textContent="Целевой предмет должен быть дороже исходного";
-  $("upgradeTargetInfo").textContent=source.item_name+" → "+selectedUpgradeTarget.name;
-  $("doUpgrade").disabled=true;return;
- }
- const chance=Math.min(75,Math.max(.01,Math.round(sourceValue/targetValue*7500)/100));
- const multiplier=targetValue/sourceValue;
- $("upgradeChance").textContent=chance.toFixed(2)+"%";
- $("upgradeWheelPercent").textContent=chance.toFixed(2)+"%";
- $("upgradeWheelMultiplier").textContent="МНОЖИТЕЛЬ ×"+multiplier.toFixed(2);
- wheel.style.setProperty("--chance",chance+"%");
- $("upgradeWheelStatus").textContent="Золотой сектор — успех · тёмный сектор — неудача";
- $("upgradeTargetInfo").textContent=source.item_name+" → "+selectedUpgradeTarget.name+" · X"+multiplier.toFixed(2);
- $("doUpgrade").disabled=false;
- $("doUpgrade").textContent="Запустить демо-апгрейд";
-}
-async function doUpgrade(){
- const source=currentUpgradeSource(),target=selectedUpgradeTarget,type=$("upgradeMode").value;
- if(!source||!target)return;
- if(!confirm("Подтвердить демо-апгрейд? При неудаче предмет «"+source.item_name+"» будет списан из виртуального инвентаря. Это действие нельзя отменить."))return;
- $("doUpgrade").disabled=true;$("upgradeResult").innerHTML='<div class="upgrade-result">Апгрейд запускается…</div>';$("upgradeWheelStatus").textContent="Запрашиваем результат…";
- const wheel=$("upgradeWheel"),wheelPanel=wheel.closest(".upgrade-wheel-panel");
- wheelPanel?.classList.add("wheel-spinning");
- wheel.style.transition="none";wheel.style.transform="rotate(0deg)";void wheel.offsetWidth;
- try{
-  let d=null;
-  for(let attempt=0;attempt<18;attempt++){
-   d=await api("/api/upgrades/attempt",{method:"POST",body:JSON.stringify({source_inventory_id:source.id,target_id:target.id,item_type:type})});
-   if(!d.pending)break;
-   $("upgradeWheelStatus").textContent=(d.message||"Обновляем рыночные цены…")+" · "+(attempt+1)+"/18";
-   await new Promise(resolve=>setTimeout(resolve,1000));
-  }
-  if(!d||d.pending)throw new Error("Цена пока не получена от рынка. Предмет сохранён — повтори попытку позже.");
-  // Caser-style: keep the wheel and sectors stationary; rotate the pointer
-  // around the inner rim so its tip lands exactly on the server's roll angle.
-  const pointer=wheel.parentElement.querySelector(".upgrade-wheel-pointer");
-  const rollAngle=Number(d.roll_percent||0)*3.6;
-  const finalAngle=2160+rollAngle;
-  if(pointer&&typeof pointer.animate==="function"){
-   const spin=pointer.animate([{transform:"rotate(0deg)"},{transform:"rotate("+finalAngle+"deg)"}],{duration:5600,easing:"cubic-bezier(.10,.78,.12,1)",fill:"forwards"});
-   await spin.finished;
-   pointer.style.transform="rotate("+rollAngle+"deg)";
-   spin.cancel();
-  }else if(pointer){
-   pointer.style.transition="transform 4.8s cubic-bezier(.12,.78,.12,1)";
-   requestAnimationFrame(()=>pointer.style.transform="rotate("+finalAngle+"deg)");
-   await new Promise(resolve=>setTimeout(resolve,4900));
-   pointer.style.transition="none";pointer.style.transform="rotate("+rollAngle+"deg)";
-  }
-  wheelPanel?.classList.remove("wheel-spinning");
-  wheelPanel?.classList.toggle("wheel-success",!!d.success);
-  $("upgradeWheelStatus").textContent=d.success?"✓ ДЕМО-УСПЕХ — виртуальный предмет получен":"✕ ДЕМО-НЕУДАЧА — виртуальный предмет ставки списан";
-  $("upgradeResult").innerHTML='<div class="upgrade-result '+(d.success?'is-success':'is-fail')+'"><strong>'+(d.success?'✓ ДЕМО УСПЕХ!':'✕ ДЕМО НЕУДАЧА')+'</strong><div>'+esc(d.source_name)+' → '+esc(d.target.name)+'</div><div class="muted">Шанс: '+Number(d.chance_percent).toFixed(2)+'% · виртуальные стоимости · результат определён сервером</div><p class="muted">'+esc(d.message)+'</p></div>';
-  const inv=await api("/api/inventory");upgradeInventory=inv.items||[];selectedUpgradeTarget=null;renderUpgradeSources();
-  renderUpgradeChance();
- }catch(e){wheelPanel?.classList.remove("wheel-spinning","wheel-success");wheel.style.transition="none";wheel.style.transform="rotate(0deg)";const pointer=wheel.parentElement.querySelector(".upgrade-wheel-pointer");if(pointer){pointer.getAnimations().forEach(a=>a.cancel());pointer.style.transition="none";pointer.style.transform="rotate(0deg)"}$("upgradeWheelStatus").textContent="Апгрейд не выполнен";$("upgradeResult").innerHTML='<div class="upgrade-result">'+esc(e.message)+'</div>';renderUpgradeChance()}
 }
 function openWalletTopup(){const modal=$("walletTopupModal");if(modal)modal.hidden=false}
 function closeWalletTopup(){const modal=$("walletTopupModal");if(modal)modal.hidden=true}
@@ -1740,6 +1513,7 @@ const craftDefs=[
  {name:"Корпус",icon:"▣",cost:25,shape:'<path d="M25 14h90v24l18 13-9 27H30L18 60z"/>'},
  {name:"Рукоять",icon:"♧",cost:60,shape:'<path d="M47 8h40v30l-12 13 24 48-45 8-8-52z"/>'}
 ];
+let craftingBusy=false,craftRequest=0;
 let craftRolls=[null,null,null],craftPoints=1000,craftInitialized=false,craftClaimed=false;
 function craftGunSvg(c){return '<svg viewBox="0 0 260 100"><path d="M20 37h180l25 9-5 12H35L17 48z" fill="'+c[0]+'"/><path d="M55 58h64l-12 30H77z" fill="'+c[1]+'"/><path d="M145 58h42l18 22-28 9h-33z" fill="'+c[2]+'"/><path d="M15 33h195v5H15z" fill="#d8e0df" opacity=".55"/><path d="M36 42h155v4H36z" fill="#111" opacity=".5"/><circle cx="75" cy="49" r="5" fill="#111"/><circle cx="173" cy="49" r="5" fill="#111"/></svg>'}
 function craftMatchCount(){let counts={};craftRolls.filter(Boolean).forEach(x=>counts[x.id]=(counts[x.id]||0)+1);return Math.max(0,...Object.values(counts))}
@@ -1754,34 +1528,35 @@ function craftRender(){
  $("craftBalance").textContent="◉ "+craftPoints.toLocaleString("ru-RU")+" демо-баллов";
  $("craftMatches").textContent=craftMatchCount();
  const count=craftRolls.filter(Boolean).length,matches=craftMatchCount(),claim=$("craftClaim");
- claim.disabled=count!==3||matches!==3||craftClaimed;claim.classList.toggle("ready",!claim.disabled);
+ claim.disabled=craftingBusy||count!==3||matches!==3||craftClaimed;claim.classList.toggle("ready",!claim.disabled);
  $("craftClaimHint").textContent=count<3?"Открой ещё "+(3-count)+" "+(3-count===1?"часть":"части"):matches===3?"Все детали совпали — можно забрать":"Детали не совпали — перекрути нужную часть";
 }
 function craftSpin(i){
- if(craftClaimed)return;const def=craftDefs[i];if(craftPoints<def.cost){craftToast("Недостаточно демо-баллов");return}
+ if(craftingBusy||craftClaimed)return;const def=craftDefs[i];if(craftPoints<def.cost){craftToast("Недостаточно демо-баллов");return}
  craftPoints-=def.cost;const weapon=$("craftWeapon").value,items=craftCatalog.filter(x=>String(x.weapon||"").toLowerCase()===weapon.toLowerCase());
- const pool=items.length?items:craftCatalog;if(!pool.length){craftPoints+=def.cost;craftRender();craftToast("Каталог скинов пока не загрузился. Попробуй ещё раз.");return}const pick=pool[Math.floor(Math.random()*pool.length)];
+ const pool=items;if(!pool.length){craftPoints+=def.cost;craftRender();craftToast("Каталог скинов пока не загрузился. Попробуй ещё раз.");return}const pick=pool[Math.floor(Math.random()*pool.length)];
  const fast=$("craftFast").checked,button=$("craftParts").querySelector('[data-craft-roll="'+i+'"]');
+ craftingBusy=true;$("craftWeapon").disabled=true;$("craftClaim").disabled=true;
  if(!fast&&button){button.disabled=true;button.textContent="⟳ Прокрутка…"}
- setTimeout(()=>{craftRolls[i]={...pick,part:def.name};craftRender();craftToast(def.name+": выпал фрагмент «"+pick.name+"»")},fast?80:650);
- craftRender();
+ setTimeout(()=>{craftingBusy=false;$("craftWeapon").disabled=false;craftRolls[i]={...pick,part:def.name};craftRender();craftToast(def.name+": выпал фрагмент «"+pick.name+"»")},fast?80:650);
 }
 async function craftInitCatalog(){
- const root=$("craftSkinGrid");if(!root)return;const weapon=$("craftWeapon").value;
+ const request=++craftRequest;craftCatalog=[];const root=$("craftSkinGrid");if(!root)return;const weapon=$("craftWeapon").value;
  root.innerHTML='<div class="craft-loading">Загружаем реальные изображения скинов…</div>';
  $("craftCatalogCount").textContent="Загрузка…";
  try{
   const pages=await Promise.all([0,1].map(page=>api("/api/cs2/skins?"+new URLSearchParams({q:weapon,page:String(page),limit:"40",sort:"name"}))));
+  if(request!==craftRequest)return;
   craftCatalog=pages.flatMap(x=>x.items||[]).filter(x=>String(x.weapon||"").toLowerCase()===weapon.toLowerCase());
   const count=craftCatalog.length;
   $("craftCatalogCount").textContent=count+" вариантов";
   root.innerHTML=count?craftCatalog.map(s=>'<article class="craft-skin"><div class="craft-skin-art">'+(s.image_url?'<img src="'+esc(s.image_url)+'" alt="'+esc(s.name)+'" loading="lazy" decoding="async" onerror="this.hidden=true;this.parentElement.classList.add(\'no-image\')">':'<span class="craft-loading">CS2</span>')+'</div><div class="craft-skin-copy"><strong>'+esc(s.weapon||weapon)+'</strong>'+esc(s.base_name||s.name)+(s.wear?' · '+esc(s.wear):'')+'<b>'+(s.steam_lowest_price?esc(s.steam_lowest_price):'Цена уточняется')+'</b></div></article>').join(""):'<div class="craft-loading">Для этого оружия пока нет вариантов.</div>';
- }catch(e){craftCatalog=[];$("craftCatalogCount").textContent="Каталог недоступен";root.innerHTML='<div class="craft-loading">Не удалось загрузить каталог. '+esc(e.message)+'</div>'}
+ }catch(e){if(request!==craftRequest)return;craftCatalog=[];$("craftCatalogCount").textContent="Каталог недоступен";root.innerHTML='<div class="craft-loading">Не удалось загрузить каталог. '+esc(e.message)+'</div>'}
 }
 function initCraftingView(){if(!craftInitialized){craftInitialized=true;$("craftWeapon").onchange=()=>{craftRolls=[null,null,null];craftClaimed=false;craftRender();craftInitCatalog()};$("craftClaim").onclick=()=>{if(craftRolls.every(Boolean)&&craftMatchCount()===3&&!craftClaimed){craftClaimed=true;craftRender();craftToast("Сборка "+craftRolls[0].name+" зафиксирована в демо-режиме")}}}craftRender();craftInitCatalog()}
 
-function switchTab(t){$("profileView").hidden=t!=="profile";$("catalogView").hidden=t!=="catalog";$("dropsView").hidden=t!=="drops";$("skinsView").hidden=t!=="skins";$("ordersView").hidden=t!=="orders";$("casesView").hidden=t!=="cases";$("inventoryView").hidden=t!=="inventory";$("upgradeView").hidden=t!=="upgrade";$("craftingView").hidden=t!=="crafting";["catalog","skins","cases","drops","upgrade","orders","inventory","profile"].forEach(x=>{if($(x+"Tab"))$(x+"Tab").classList.toggle("active",t===x)});const activeNav=t==="skins"?"catalog":(t==="orders"?"profile":t);document.querySelectorAll("[data-nav]").forEach(b=>b.classList.toggle("active",b.dataset.nav===activeNav));$("cartbar").hidden=t!=="catalog"||cart.size===0;if(t==="orders")showOrders();if(t==="drops")loadLiveDrops(true);if(t==="skins")loadSkinCatalog(true);if(t==="profile")loadProfile();if(t==="cases")loadCases();if(t==="inventory")showInventory();if(t==="upgrade")loadUpgradeView();if(t==="crafting")initCraftingView();window.scrollTo({top:0,behavior:"smooth"})}
-$("catalogTab").onclick=()=>switchTab("catalog");$("skinsTab").onclick=()=>switchTab("skins");$("casesTab").onclick=()=>switchTab("cases");$("ordersTab").onclick=()=>switchTab("orders");$("inventoryTab").onclick=()=>switchTab("inventory");$("upgradeTab").onclick=()=>switchTab("upgrade");$("doUpgrade").onclick=doUpgrade;initSkinCatalog();$("search").oninput=e=>{query=e.target.value.toLowerCase().trim();renderProducts()};$("checkout").onclick=checkout;
+function switchTab(t,sourceId){$("profileView").hidden=t!=="profile";$("catalogView").hidden=t!=="catalog";$("dropsView").hidden=t!=="drops";$("skinsView").hidden=t!=="skins";$("ordersView").hidden=t!=="orders";$("casesView").hidden=t!=="cases";$("inventoryView").hidden=t!=="inventory";$("upgradeView").hidden=t!=="upgrade";$("craftingView").hidden=t!=="crafting";["catalog","skins","cases","drops","upgrade","orders","inventory","profile"].forEach(x=>{if($(x+"Tab"))$(x+"Tab").classList.toggle("active",t===x)});const activeNav=t==="skins"?"catalog":(t==="orders"?"profile":t);document.querySelectorAll("[data-nav]").forEach(b=>b.classList.toggle("active",b.dataset.nav===activeNav));$("cartbar").hidden=t!=="catalog"||cart.size===0;if(t==="orders")showOrders();if(t==="drops")loadLiveDrops(true);if(t==="skins")loadSkinCatalog(true);if(t==="profile")loadProfile();if(t==="cases"&&$("caseDetailPanel").hidden)loadCases();syncBack();if(t==="inventory")showInventory();if(t==="upgrade")arena.start(sourceId);if(t==="crafting")initCraftingView();window.scrollTo({top:0,behavior:"smooth"})}
+$("catalogTab").onclick=()=>switchTab("catalog");$("skinsTab").onclick=()=>switchTab("skins");$("casesTab").onclick=()=>switchTab("cases");$("ordersTab").onclick=()=>switchTab("orders");$("inventoryTab").onclick=()=>switchTab("inventory");$("upgradeTab").onclick=()=>switchTab("upgrade");initSkinCatalog();$("search").oninput=e=>{query=e.target.value.toLowerCase().trim();renderProducts()};$("checkout").onclick=checkout;
 $("clearCart").onclick=()=>{cart.clear();updateCart();renderProducts();toast("Корзина очищена")};
 document.body.classList.add("cases-store");
 document.querySelector(".brand").innerHTML="SHIRP<span>DROP</span>";
@@ -1791,6 +1566,10 @@ document.querySelector(".ux-welcome p").textContent="Открывай кейсы
 document.querySelectorAll("[data-nav],[data-go]").forEach(b=>b.onclick=()=>switchTab(b.dataset.nav||b.dataset.go));
 $("walletTopupBtn").onclick=openWalletTopup;$("walletTopupClose").onclick=closeWalletTopup;$("walletTopupPay").onclick=submitWalletTopup;$("walletTopupModal").addEventListener("click",e=>{if(e.target.id==="walletTopupModal")closeWalletTopup()});
 $("refreshLiveDrops").onclick=()=>loadLiveDrops(true);
+</script>
+<script src="/showroom.js"></script>
+<script src="/upgrade.js"></script>
+<script>
 loadDemoClaimStatus();
 switchTab("cases");
 setInterval(()=>{if(!$("dropsView").hidden)loadLiveDrops(true)},30000);
