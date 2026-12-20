@@ -4,14 +4,16 @@ import logging
 import re
 import secrets
 from decimal import Decimal
+from html import escape
 from urllib.parse import urlsplit
 
 import aiohttp
 from aiohttp import web
-from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup
+from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup, LinkPreviewOptions
 
 logger = logging.getLogger(__name__)
 PREFIX = "nexora-p2p-test-"
+CARD_PREFIX = "nxp:card:"
 DEAL = re.compile(r"[0-9]{1,14}\Z", re.ASCII)
 AMOUNT = re.compile(r"[0-9]{1,6}(?:[.,][0-9]{1,2})?\Z", re.ASCII)
 SCHEMA = """
@@ -92,6 +94,17 @@ TEXT = {
     "refunded": "RollyPay сообщил о тестовом возврате.",
     "chargeback": "RollyPay сообщил об отмене тестовой оплаты после подтверждения.",
 }
+LABEL = {
+    "creating": "Создаётся", "needs_review": "Нужна проверка",
+    "pending": "Ожидает оплаты", "processing": "Обрабатывается",
+    "paid_review": "Оплата подтверждена", "late_paid_review": "Оплачено поздно",
+    "expired": "Истёк", "canceled": "Отменён",
+    "refunded": "Возврат", "chargeback": "Отозван",
+}
+
+
+def card_button(deal_id, title):
+    return InlineKeyboardButton(text=title, callback_data=CARD_PREFIX + deal_id)
 
 
 class P2PSandbox:
@@ -108,6 +121,51 @@ class P2PSandbox:
             return await conn.fetchrow(
                 "SELECT * FROM p2p_sandbox_invoices WHERE deal_id=$1 AND operator_id=$2", deal_id, owner
             )
+
+    async def panel(self, message):
+        async with self.pool.acquire() as conn:
+            rows = await conn.fetch(
+                """SELECT deal_id, amount_minor, status FROM p2p_sandbox_invoices
+                WHERE operator_id=$1 ORDER BY updated_at DESC, deal_id DESC LIMIT 8""",
+                message.from_user.id,
+            )
+        buttons = [[card_button(row["deal_id"], (
+            f"#{row['deal_id']} · {money(row['amount_minor'])} · {LABEL.get(row['status'], 'Проверить')}"
+        ))] for row in rows]
+        await message.answer(
+            "🧪 NEXORA · личная панель P2P (тест)\n"
+            "Создать счёт: /p2p номер_сделки сумма\nНапример: /p2p 123456 208\n\n"
+            + ("Последние сделки:" if buttons else "Тестовых сделок пока нет."),
+            reply_markup=InlineKeyboardMarkup(inline_keyboard=buttons) if buttons else None,
+        )
+
+    async def show_card(self, message, row):
+        state = row["status"]
+        deal = row["deal_id"]
+        caption = escape(
+            f"🧪 ТЕСТ · NEXORA / xRocket #{deal}\n"
+            f"Сумма: {money(row['amount_minor'])}\n{TEXT.get(state, 'Нужна проверка.')}"
+        )
+        buttons = []
+        if state in {"pending", "processing"} and valid_link(row["pay_url"]):
+            caption += "\n\nТестовая ссылка (без списания):\n<code>" + escape(row["pay_url"]) + "</code>"
+            buttons.append([InlineKeyboardButton(text="Открыть тестовую форму RollyPay", url=row["pay_url"])])
+        buttons.append([card_button(deal, "Проверить статус")])
+        await message.answer(caption, parse_mode="HTML", link_preview_options=LinkPreviewOptions(is_disabled=True),
+                             reply_markup=InlineKeyboardMarkup(inline_keyboard=buttons))
+
+    async def callback(self, query):
+        data = query.data or ""
+        deal = data.removeprefix(CARD_PREFIX)
+        if not data.startswith(CARD_PREFIX) or not DEAL.fullmatch(deal):
+            await query.answer()
+            return
+        row = await self.lookup(deal, query.from_user.id)
+        if not row:
+            await query.answer("Тестовый счёт не найден.", show_alert=True)
+            return
+        await query.answer()
+        await self.show_card(query.message, row)
 
     async def create(self, deal_id, owner, cents):
         order_id = PREFIX + secrets.token_hex(16)
@@ -181,35 +239,35 @@ class P2PSandbox:
                         row["deal_id"], state,
                     )
                     if state in {"paid_review", "late_paid_review", "chargeback", "refunded"}:
-                        notice = (row["operator_id"], row["deal_id"], state)
+                        notice = (row["operator_id"], row["deal_id"], row["amount_minor"], state)
         if notice:
-            operator, deal, state = notice
+            operator, deal, cents, state = notice
             try:
-                await self.bot.send_message(operator, f"🧪 NEXORA · тест · xRocket #{deal}\n{TEXT[state]}")
+                await self.bot.send_message(
+                    operator, f"🧪 NEXORA · тест · xRocket #{deal}\n{money(cents)}\n{TEXT[state]}",
+                    reply_markup=InlineKeyboardMarkup(inline_keyboard=[[card_button(deal, "Проверить статус")]]),
+                )
             except Exception:
                 logger.warning("P2P sandbox: Telegram notification did not send; status is stored")
         return web.json_response({"ok": True, "test": True})
 
     async def command(self, message):
         args = (message.text or "").split()
-        status_only = bool(args and args[0].split("@")[0] == "/p2p_status")
+        command = args[0].split("@")[0].lower() if args else ""
+        if command == "/p2p" and len(args) == 1:
+            await self.panel(message)
+            return
+        status_only = command == "/p2p_status"
         owner = message.from_user.id
         if len(args) != (2 if status_only else 3) or not DEAL.fullmatch(args[1]):
-            await message.answer("Тест: /p2p_new НОМЕР_ОРДЕРА СУММА\nПроверка: /p2p_status НОМЕР_ОРДЕРА")
+            await message.answer("Панель: /p2p\nНовый тестовый счёт: /p2p НОМЕР_ОРДЕРА СУММА")
             return
         try:
             row = await (self.lookup(args[1], owner) if status_only else self.create(args[1], owner, minor(args[2])))
-        except ValueError as exc:
+        except ValueError:
             await message.answer("Сверь номер сделки и сумму. Повторный счёт не создан.")
             return
         if not row:
             await message.answer("Такой тестовый счёт не найден.")
             return
-        state = row["status"]
-        text = f"🧪 ТЕСТ · NEXORA / xRocket #{row['deal_id']}\nСумма: {money(row['amount_minor'])}\n{TEXT[state]}"
-        markup = None
-        if state in {"pending", "processing"} and valid_link(row["pay_url"]):
-            markup = InlineKeyboardMarkup(inline_keyboard=[[
-                InlineKeyboardButton(text="Открыть тестовую форму RollyPay", url=row["pay_url"])
-            ]])
-        await message.answer(text, reply_markup=markup)
+        await self.show_card(message, row)

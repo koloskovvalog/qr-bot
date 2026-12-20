@@ -21,7 +21,7 @@ from aiogram.dispatcher.event.bases import SkipHandler
 from aiogram.filters import Command
 from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup, WebAppInfo, MenuButtonWebApp
 from aiogram.webhook.aiohttp_server import SimpleRequestHandler, setup_application
-from p2p_review import P2PSandbox, PREFIX as P2P_TEST_ORDER_PREFIX
+from p2p_review import CARD_PREFIX as P2P_CARD_PREFIX, P2PSandbox, PREFIX as P2P_TEST_ORDER_PREFIX
 
 
 # ============================================================
@@ -2452,7 +2452,7 @@ async def handle_payment_verification_code(message: types.Message):
     await message.answer("❌ Неверный код. " + ("Попытки временно заблокированы на 15 минут." if blocked else f"Осталось попыток: {5-attempts}."))
 
 
-@dp.message(Command("p2p_new", "p2p_status"))
+@dp.message(Command("p2p", "p2p_new", "p2p_status"))
 async def cmd_p2p_sandbox(message: types.Message):
     if not message.from_user or message.chat.type != "private" or not is_admin(message.from_user.id):
         return
@@ -2460,6 +2460,17 @@ async def cmd_p2p_sandbox(message: types.Message):
         await message.answer("Тестовые счета P2P не включены.")
         return
     await p2p_sandbox.command(message)
+
+
+@dp.callback_query(F.data.startswith(P2P_CARD_PREFIX))
+async def cb_p2p_sandbox(query: types.CallbackQuery):
+    message = query.message
+    if (p2p_sandbox is None or not isinstance(message, types.Message)
+            or message.chat.type != "private" or message.chat.id != query.from_user.id
+            or not is_admin(query.from_user.id)):
+        await query.answer()
+        return
+    await p2p_sandbox.callback(query)
 
 
 @dp.message(Command("new"))

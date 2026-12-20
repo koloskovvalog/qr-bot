@@ -5,7 +5,7 @@ from unittest.mock import AsyncMock, patch
 
 import aiohttp
 from aiohttp import web
-from p2p_review import P2PSandbox, PREFIX, minor, reconcile, valid_link
+from p2p_review import CARD_PREFIX, P2PSandbox, PREFIX, minor, reconcile, valid_link
 
 ORDER = PREFIX + "sample"
 ROW = {
@@ -77,6 +77,40 @@ class FakeDB:
 
 
 class SandboxFlowTests(unittest.IsolatedAsyncioTestCase):
+    async def test_private_panel_opens_only_own_card_and_hides_paid_link(self):
+        db = FakeDB()
+        db.row = dict(ROW)
+        db.fetch = AsyncMock(return_value=[dict(ROW)])
+        service = P2PSandbox(db, SimpleNamespace(), "mock-key", "https://rollypay.io")
+        owner = SimpleNamespace(id=ROW["operator_id"])
+        message = SimpleNamespace(text="/p2p@NEXORA", from_user=owner, answer=AsyncMock())
+        await service.command(message)
+        self.assertIn("личная панель", message.answer.call_args.args[0])
+        self.assertEqual(db.fetch.call_args.args[1], owner.id)
+        data = message.answer.call_args.kwargs["reply_markup"].inline_keyboard[0][0].callback_data
+        self.assertEqual(data, CARD_PREFIX + ROW["deal_id"])
+        message.answer.reset_mock()
+        query = SimpleNamespace(data=data, message=message, from_user=SimpleNamespace(id=999), answer=AsyncMock())
+        await service.callback(query)
+        self.assertTrue(query.answer.call_args.kwargs["show_alert"])
+        message.answer.assert_not_awaited()
+        query.from_user = owner
+        await service.callback(query)
+        self.assertIn(ROW["pay_url"], message.answer.call_args.args[0])
+        db.row["status"] = "paid_review"
+        await service.callback(query)
+        self.assertNotIn(ROW["pay_url"], message.answer.call_args.args[0])
+        self.assertIn("В xRocket ничего не отправлено", message.answer.call_args.args[0])
+
+    async def test_shortcut_creates_one_sandbox_invoice(self):
+        service = P2PSandbox(None, None, "mock-key", "https://rollypay.io")
+        service.create = AsyncMock(return_value=ROW)
+        owner = SimpleNamespace(id=ROW["operator_id"])
+        message = SimpleNamespace(text="/p2p 91234 208,00", from_user=owner, answer=AsyncMock())
+        await service.command(message)
+        service.create.assert_awaited_once_with("91234", owner.id, 20800)
+        self.assertIn("ТЕСТ", message.answer.call_args.args[0])
+
     async def test_mock_create_duplicate_and_signed_handler_input(self):
         db=FakeDB()
         bot=SimpleNamespace(send_message=AsyncMock())
