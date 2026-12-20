@@ -15,6 +15,24 @@ with patch.dict(os.environ, dict(CASES_ONLY="true",CASES_BOT_TOKEN="123456:fixtu
 
 
 class Pricing(unittest.TestCase):
+    def test_rub_feed(self):
+        data = dict(success=True, time=10000, currency="RUB", items=[
+            dict(market_hash_name="A",price=x) for x in ("-1","0","NaN","1.111","12.34","15")
+        ])
+        snap = bot.parse_rub_snapshot(json.dumps(data),10001)
+        self.assertEqual(snap[2], {"A":1234})
+        with patch.object(bot, "RUB_SNAPSHOT", snap):
+            self.assertEqual(bot.market_quote("A", now=10001)["market_price_minor"],1234)
+            self.assertIsNone(bot.market_quote("StatTrak™ A", now=10001)["market_price_minor"])
+            self.assertIsNone(bot.market_quote("A", now=14000)["market_price_minor"])
+            row = dict(fetched_at=bot.datetime.fromtimestamp(10000,bot.timezone.utc),
+                       lowest_price="19,60 ₽",price_source="fixture")
+            self.assertEqual(bot.market_quote("A",row,14000)["market_price_minor"],1960)
+            self.assertIsNone(bot.market_quote("A",row,100000)["market_price_minor"])
+        for bad in (dict(currency="USD"), dict(time=5000), dict(success=False), dict(items=[])):
+            with self.assertRaises(ValueError):
+                bot.parse_rub_snapshot(json.dumps({**data,**bad}),10001)
+
     def test_upgrade_rounding(self):
         self.assertEqual(bot.upgrade_basis_points(5000,12000),3125)
         self.assertEqual(bot.upgrade_basis_points(1500,80000),141)
@@ -26,6 +44,7 @@ class Pricing(unittest.TestCase):
         data={"items":[{"id":7,"items":list(range(703))}]}
         def fetch(query):
             return json.loads(bot.case_response(data,SimpleNamespace(query=query)).text)
+        self.assertEqual(fetch({"view":"shelf"})["items"][0]["items"],[0])
         self.assertEqual(len(fetch({"view":"compact"})["items"][0]["items"]),4)
         self.assertEqual(len(fetch({})["items"][0]["items"]),48)
         self.assertEqual(fetch({"case":"7"})["case"]["items"][-1],702)

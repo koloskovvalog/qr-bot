@@ -67,8 +67,8 @@ APISKINS_COOLDOWN_UNTIL = 0
 OPENSKIN_RETRY_AT = 0.0
 USD_RUB_RATE = None
 USD_RUB_RATE_AT = 0
-CS2_PRICE_USABLE_TTL_SECONDS = 7 * 24 * 60 * 60  # last known quote remains usable for 7 days
-CS2_PRICE_REFRESH_TTL_SECONDS = 12 * 60 * 60  # refresh in background after 12 hours
+CS2_PRICE_USABLE_TTL_SECONDS = 24 * 60 * 60
+CS2_PRICE_REFRESH_TTL_SECONDS = 6 * 60 * 60
 PORT = int(os.getenv("PORT", "10000"))
 WEBHOOK_PATH = "/telegram-webhook"
 CASES_WEBHOOK_PATH = "/telegram-webhook-cases"
@@ -90,7 +90,7 @@ CS2_CATALOG_CACHE = {}
 CS2_CATALOG_CACHE_AT = {}
 CASES_RESPONSE_CACHE = None
 CASES_RESPONSE_CACHE_AT = 0
-CASES_RESPONSE_CACHE_TTL = 30
+CASES_RESPONSE_CACHE_TTL = 90
 CASE_IMPORT_TASK = None
 CASE_IMPORT_AFTER = 0.0
 CASE_SKIN_IMAGES = {}
@@ -1437,6 +1437,87 @@ def schedule_case_import():
         CASE_IMPORT_TASK = asyncio.create_task(refresh_case_catalog())
 
 
+RUB_FEED_URL = "https://market.csgo.com/api/v2/prices/RUB.json"
+RUB_SNAPSHOT = (0, None, {})
+RUB_TASK = None
+SHELF_TASK = None
+
+
+def parse_rub_snapshot(body, now):
+    data = json.loads(body)
+    if data.get("success") is not True or data.get("currency") != "RUB":
+        raise ValueError("Unexpected market response")
+    stamp = int(data["time"])
+    if not -300 <= now - stamp <= 3600:
+        raise ValueError("Invalid snapshot time")
+    prices = {}
+    for entry in data["items"]:
+        name = entry.get("market_hash_name")
+        raw = str(entry.get("price"))
+        if not isinstance(name, str) or not name or not re.fullmatch(r"[0-9]{1,9}(?:[.][0-9]{1,2})?", raw):
+            continue
+        minor = int(Decimal(raw) * 100)
+        if minor > 0 and entry.get("volume") not in (0, "0"):
+            prices[name] = min(prices.get(name, minor), minor)
+    if not prices:
+        raise ValueError("Empty market response")
+    return stamp, datetime.fromtimestamp(stamp, timezone.utc).isoformat(), prices
+
+
+def market_quote(name, row=None, now=None):
+    now = time.time() if now is None else now
+    stamp, updated, prices = RUB_SNAPSHOT
+    if name in prices and -300 <= now - stamp <= 3600:
+        return dict(market_price_minor=prices[name], market_price_source="market_csgo_rub",
+                    market_price_updated_at=updated)
+    if name and row and row["fetched_at"] and 0 <= now - row["fetched_at"].timestamp() <= CS2_PRICE_USABLE_TTL_SECONDS:
+        minor = steam_price_to_minor(row["lowest_price"])
+        if minor:
+            return dict(market_price_minor=minor, market_price_source=row["price_source"],
+                        market_price_updated_at=row["fetched_at"].isoformat())
+    return dict(market_price_minor=None, market_price_source=None, market_price_updated_at=None)
+
+
+async def refresh_rub_prices():
+    global RUB_SNAPSHOT, CASES_RESPONSE_CACHE_AT
+    retry = 30
+    await asyncio.sleep(.2)
+    async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=25)) as session:
+        while True:
+            try:
+                async with session.get(RUB_FEED_URL) as response:
+                    response.raise_for_status()
+                    body = bytearray()
+                    async for chunk in response.content.iter_chunked(65536):
+                        body.extend(chunk)
+                        if len(body) > 10_000_000:
+                            raise ValueError("Oversized market response")
+                snapshot = await asyncio.to_thread(parse_rub_snapshot, body, time.time())
+                del body
+                if len(snapshot[2]) < 1000 or snapshot[0] < RUB_SNAPSHOT[0]:
+                    raise ValueError("Incomplete market response")
+                if snapshot[0] != RUB_SNAPSHOT[0]:
+                    RUB_SNAPSHOT = snapshot
+                    CASES_RESPONSE_CACHE_AT = 0
+                    logger.info("Market RUB quotes=%d age=%ds", len(snapshot[2]), int(time.time()-snapshot[0]))
+                retry = 30
+                await asyncio.sleep(300)
+            except Exception as exc:
+                logger.warning("Market RUB refresh failed: %s", type(exc).__name__)
+                await asyncio.sleep(retry)
+                retry = min(600, retry * 2)
+
+
+async def warm_shelf():
+    await asyncio.sleep(2)
+    while True:
+        try:
+            await cached_catalog(None)
+        except Exception:
+            logger.exception("Catalog refresh failed")
+        await asyncio.sleep(10)
+
+
 async def build_cases_response(request):
     # The storefront reads only persisted records, even on a cold start.
     skin_images = CASE_SKIN_IMAGES
@@ -1452,12 +1533,12 @@ async def build_cases_response(request):
             SELECT ci.case_id, ci.id, ci.name, ci.rarity, ci.weight,
                    ci.image_url, ci.value_minor, ci.market_hash_name, ci.wear,
                    ci.stattrak, ci.souvenir, ci.phase,
-                   p.lowest_price, p.fetched_at, p.image_url AS price_image_url, checks.last_checked_at
+                   p.lowest_price, p.fetched_at, p.price_source, p.image_url AS price_image_url, checks.last_checked_at
             FROM case_items ci
             LEFT JOIN cs2_price_checks checks ON checks.market_hash_name=ci.market_hash_name
             JOIN cases c ON c.id = ci.case_id
             LEFT JOIN cs2_steam_prices p ON p.market_hash_name=ci.market_hash_name
-                AND p.price_source <> 'steam'
+                AND p.price_source <> 'steam' AND p.currency='RUB'
             WHERE c.active = TRUE AND ci.is_active = TRUE
             ORDER BY ci.case_id, ci.weight DESC
         """)
@@ -1478,9 +1559,8 @@ async def build_cases_response(request):
     }
     grouped = {}
     for item in items:
-        fresh = bool(item["fetched_at"] and
-                     (datetime.now(timezone.utc) - item["fetched_at"]).total_seconds() <= CS2_PRICE_USABLE_TTL_SECONDS)
-        market_minor = steam_price_to_minor(item["lowest_price"]) if fresh else None
+        quote = market_quote(item["market_hash_name"], item, now_utc.timestamp())
+        market_minor = quote["market_price_minor"]
         grouped.setdefault(item["case_id"], []).append({
             # Only fields consumed by the Mini App's case preview and reel.
             # Keep the full weighted item pool in PostgreSQL for server-side rolls.
@@ -1490,7 +1570,7 @@ async def build_cases_response(request):
             "image_url": item["image_url"] or item.get("price_image_url") or
                          skin_images.get(str(item["name"] or "").strip().casefold()) or
                          skin_images.get(str(item["market_hash_name"] or "").strip().casefold()),
-            "market_price_minor": market_minor,
+            **quote,
             "value_minor": market_minor or item["value_minor"] or cs2_virtual_value(item["rarity"]),
             "wear": item["wear"], "stattrak": item["stattrak"],
             "souvenir": item["souvenir"], "phase": item["phase"],
@@ -1502,15 +1582,20 @@ async def build_cases_response(request):
         if not contents:
             continue
         amount, currency, source = reference_amount(case, contents)
+        case_quote = market_quote(case["title"]) if case["title"].endswith(" Case") else market_quote(None)
+        quoted = [x["market_price_minor"] for x in contents if x["market_price_minor"]]
         result.append({
             "id": case["id"], "title": case["title"],
             "description": case["description"],
             "price_minor": case["price_minor"],
+            **case_quote,
+            "quoted_count": len(quoted),
+            "min_skin_minor": min(quoted, default=None),
             "reference_price_minor": amount,
             "reference_currency": currency,
             "reference_source": source,
-            "estimated_return_minor": (sum(int(x["weight"]) * int(x.get("market_price_minor") or x.get("value_minor") or 0) * 90 for x in contents) // (total * 100)) if total else 0,
-            "estimated_rtp_percent": round((sum(int(x["weight"]) * int(x.get("market_price_minor") or x.get("value_minor") or 0) * 90 for x in contents) / (total * 100)) * 100 / case["reference_price_minor"], 2) if total and case["reference_price_minor"] else None,
+            "estimated_return_minor": None,
+            "estimated_rtp_percent": None,
             "currency": case["currency"],
             "image_url": case["image_url"] or fallback_case_image,
             "demo_only": True,
@@ -1523,6 +1608,8 @@ async def build_cases_response(request):
                 "rarity": item["rarity"],
                 "image_url": item["image_url"],
                 "market_price_minor": item["market_price_minor"],
+                "market_price_updated_at": item["market_price_updated_at"],
+                "market_price_source": item["market_price_source"],
                 "value_minor": item["value_minor"],
                 "wear": item["wear"],
                 "stattrak": item["stattrak"],
@@ -1542,6 +1629,11 @@ def case_response(payload, request):
         if not case:
             raise web.HTTPNotFound(text="Кейс больше не доступен")
         data = {"case": case}
+    elif query.get("view") == "shelf":
+        fields = ("id", "title", "image_url", "description", "items_total", "opening_enabled",
+                  "demo_claim_available", "catalog_only", "market_price_minor", "market_price_updated_at",
+                  "market_price_source", "min_skin_minor", "quoted_count")
+        data = {"items": [dict({k: c.get(k) for k in fields}, items=c["items"][:1]) for c in payload["items"]]}
     else:
         limit = 4 if query.get("view") == "compact" else 48
         data = {"items": [dict(c, items=c.get("items", [])[:limit]) for c in payload["items"]]}
@@ -1550,15 +1642,21 @@ def case_response(payload, request):
     return response
 
 
-async def get_cases(request):
+async def cached_catalog(request):
     global CASES_RESPONSE_CACHE, CASES_RESPONSE_CACHE_AT
     async with CASES_RESPONSE_LOCK:
         if CASES_RESPONSE_CACHE is None or time.monotonic() - CASES_RESPONSE_CACHE_AT >= CASES_RESPONSE_CACHE_TTL:
             CASES_RESPONSE_CACHE = await build_cases_response(request)
             CASES_RESPONSE_CACHE_AT = time.monotonic()
             schedule_case_import()
-        payload = CASES_RESPONSE_CACHE
-    return case_response(payload, request)
+        return CASES_RESPONSE_CACHE
+
+
+async def get_cases(request):
+    start = time.monotonic()
+    response = case_response(await cached_catalog(request), request)
+    response.headers["Server-Timing"] = f"catalog;dur={(time.monotonic()-start)*1000:.2f}"
+    return response
 
 
 async def open_case(request):
@@ -1623,14 +1721,15 @@ async def open_case(request):
                     )
 
                 market_minor = None
+                quote = market_quote(selected.get("market_hash_name"))
                 if selected.get("market_hash_name"):
-                    price_row = await conn.fetchrow("""
-                        SELECT lowest_price, fetched_at FROM cs2_steam_prices
-                        WHERE market_hash_name=$1 AND price_source <> 'steam'
-                    """, selected["market_hash_name"])
-                    fresh = bool(price_row and
-                        (datetime.now(timezone.utc) - price_row["fetched_at"]).total_seconds() <= CS2_PRICE_USABLE_TTL_SECONDS)
-                    market_minor = steam_price_to_minor(price_row["lowest_price"]) if fresh else None
+                    if not quote["market_price_minor"]:
+                        price_row = await conn.fetchrow("""
+                            SELECT lowest_price, fetched_at, price_source FROM cs2_steam_prices
+                            WHERE market_hash_name=$1 AND price_source <> 'steam' AND currency='RUB'
+                        """, selected["market_hash_name"])
+                        quote = market_quote(selected["market_hash_name"], price_row)
+                    market_minor = quote["market_price_minor"]
                     if market_minor:
                         selected["value_minor"] = market_minor
                     else:
@@ -1671,7 +1770,7 @@ async def open_case(request):
                     "phase": selected.get("phase"),
                     "image_url": selected.get("image_url"),
                     "value_minor": selected["value_minor"],
-                    "market_price_minor": market_minor,
+                    **quote,
                     "sell_value_minor": ((market_minor or int(selected["value_minor"] or 0)) * 90 // 100),
                     "inventory_id": inventory_id,
                     "opening_id": opening_id,
@@ -2507,11 +2606,11 @@ async def get_inventory(request):
             SELECT i.id, i.item_type, i.item_name, i.rarity, i.image_url,
                    i.value_minor, i.source, i.created_at, i.market_hash_name,
                    i.wear, i.stattrak, i.souvenir, i.phase,
-                   p.lowest_price, p.fetched_at,
+                   p.lowest_price, p.fetched_at, p.price_source,
                    (f.inventory_id IS NOT NULL) AS is_favorite
             FROM user_inventory i
             LEFT JOIN cs2_steam_prices p ON p.market_hash_name=i.market_hash_name
-                AND p.price_source <> 'steam'
+                AND p.price_source <> 'steam' AND p.currency='RUB'
             LEFT JOIN user_inventory_favorites f
                 ON f.inventory_id=i.id AND f.user_id=i.user_id
             WHERE i.user_id = $1 AND i.consumed_at IS NULL
@@ -2523,9 +2622,9 @@ async def get_inventory(request):
     items = []
     for row in rows:
         age_seconds = (datetime.now(timezone.utc) - row["fetched_at"]).total_seconds() if row["fetched_at"] else float("inf")
-        usable = age_seconds <= CS2_PRICE_USABLE_TTL_SECONDS
-        refresh_due = age_seconds > CS2_PRICE_REFRESH_TTL_SECONDS
-        market_minor = steam_price_to_minor(row["lowest_price"]) if usable else None
+        quote = market_quote(row["market_hash_name"], row)
+        market_minor = quote["market_price_minor"]
+        refresh_due = quote["market_price_source"] != "market_csgo_rub" and age_seconds > CS2_PRICE_REFRESH_TTL_SECONDS
         if row["market_hash_name"] and refresh_due:
             queue_cs2_price_refresh([{"market_hash_name": row["market_hash_name"]}])
         items.append({
@@ -2534,10 +2633,10 @@ async def get_inventory(request):
             "image_url": row["image_url"],
             "value_minor": market_minor or row["value_minor"] or cs2_virtual_value(row["rarity"]),
             "demo_value_minor": cs2_virtual_value(row["rarity"]),
-            "market_price_minor": market_minor,
+            **quote,
             "market_price_stale": bool(market_minor and refresh_due),
             "sell_value_minor": ((market_minor or int(row["value_minor"] or 0)) * 90 // 100),
-            "price_updated_at": row["fetched_at"].isoformat() if usable else None,
+            "price_updated_at": quote["market_price_updated_at"],
             "source": row["source"], "created_at": row["created_at"].isoformat(),
             "market_hash_name": row["market_hash_name"], "wear": row["wear"],
             "stattrak": row["stattrak"], "souvenir": row["souvenir"],
@@ -2938,9 +3037,12 @@ async def cs2_steam_price_worker():
             try:
                 if not APISKINS_API_KEY and OPENSKIN_RETRY_AT > time.monotonic():
                     await asyncio.sleep(OPENSKIN_RETRY_AT - time.monotonic())
-                updates = await _fetch_openskin_prices(session, batch)
+                needed = [name for name in batch if not market_quote(name)["market_price_minor"]]
+                if not needed:
+                    continue
+                updates = await _fetch_openskin_prices(session, needed)
                 updated_names = {row[0] for row in updates}
-                missing = [name for name in batch if name not in updated_names]
+                missing = [name for name in needed if name not in updated_names]
                 if missing:
                     # Use API Skins only for gaps, never for items already priced
                     # by OpenSkin. A 429 is remembered and never stalls the queue.
@@ -2958,11 +3060,11 @@ async def cs2_steam_price_worker():
                     """, [
                         (name, name in updated_names,
                          next((row[3] for row in updates if row[0] == name), None))
-                        for name in batch
+                        for name in needed
                     ])
                 logger.info(
                     "CS2 market price batch completed: %s requested, %s updated (OpenSkin primary)",
-                    len(batch), saved
+                    len(needed), saved
                 )
             except asyncio.CancelledError:
                 raise
@@ -2981,6 +3083,8 @@ def queue_cs2_price_refresh(items):
         if CS2_PRICE_QUEUE.qsize() >= 1000:
             break
         market_name = item.get("market_hash_name")
+        if market_name in RUB_SNAPSHOT[2] and -300 <= time.time()-RUB_SNAPSHOT[0] <= 3600:
+            continue
         if market_name and market_name not in CS2_PRICE_QUEUED:
             CS2_PRICE_QUEUED.add(market_name)
             CS2_PRICE_QUEUE.put_nowait(market_name)
@@ -3120,7 +3224,7 @@ async def get_cs2_skins(request):
                 SELECT market_hash_name, lowest_price, fetched_at
                 FROM cs2_steam_prices
                 WHERE market_hash_name = ANY($1::text[])
-                  AND price_source <> 'steam'
+                  AND price_source <> 'steam' AND currency='RUB'
             """, all_names)
         now_utc = datetime.now(timezone.utc)
         all_prices = {
@@ -3129,6 +3233,8 @@ async def get_cs2_skins(request):
             if (now_utc - row["fetched_at"]).total_seconds() <= CS2_PRICE_USABLE_TTL_SECONDS
             and steam_price_to_minor(row["lowest_price"]) is not None
         }
+        if -300 <= time.time()-RUB_SNAPSHOT[0] <= 3600:
+            all_prices.update((name, RUB_SNAPSHOT[2][name]) for name in all_names if name in RUB_SNAPSHOT[2])
         # If the user applies a price filter, request prices for the next
         # 100 matching skins in one API Skins batch. Never fabricate a price.
         missing_price_items = [
@@ -3172,7 +3278,7 @@ async def get_cs2_skins(request):
                    price_source, image_url
             FROM cs2_steam_prices
             WHERE market_hash_name = ANY($1::text[])
-              AND price_source <> 'steam'
+              AND price_source <> 'steam' AND currency='RUB'
         """, names) if names else []
     prices = {row["market_hash_name"]: row for row in price_rows}
 
@@ -3187,28 +3293,17 @@ async def get_cs2_skins(request):
             item["steam_median_price"] = price["median_price"]
             item["steam_volume"] = price["volume"]
             item["steam_fetched_at"] = price["fetched_at"].isoformat()
-            item["market_price_source"] = price["price_source"]
-            item["market_price_updated_at"] = price["fetched_at"].isoformat()
             if not item.get("image_url") and price["image_url"]:
                 item["image_url"] = price["image_url"]
-            age_seconds = now - price["fetched_at"].timestamp()
-            is_stale = age_seconds > CS2_PRICE_REFRESH_TTL_SECONDS
-            is_expired = age_seconds > CS2_PRICE_USABLE_TTL_SECONDS
-            item["market_price_minor"] = None if is_expired else steam_price_to_minor(price["lowest_price"])
-            item["market_price_stale"] = bool(item["market_price_minor"] and is_stale)
-            if item["market_price_minor"]:
-                item["value_minor"] = item["market_price_minor"]
         else:
-            item["steam_lowest_price"] = None
-            item["steam_median_price"] = None
-            item["steam_volume"] = None
-            item["steam_fetched_at"] = None
-            item["market_price_source"] = None
-            item["market_price_updated_at"] = None
-            item["market_price_minor"] = None
-            item["market_price_stale"] = False
-            is_stale = True
-        if is_stale:
+            item.update(steam_lowest_price=None, steam_median_price=None, steam_volume=None, steam_fetched_at=None)
+        item.update(market_quote(item["market_hash_name"], price, now))
+        if item["market_price_minor"]:
+            item["value_minor"] = item["market_price_minor"]
+        refresh = item["market_price_source"] != "market_csgo_rub" and (
+            not price or now - price["fetched_at"].timestamp() > CS2_PRICE_REFRESH_TTL_SECONDS)
+        item["market_price_stale"] = bool(item["market_price_minor"] and refresh)
+        if refresh:
             stale.append(source)
         item["demo_value_minor"] = cs2_virtual_value(item.get("rarity"))
         enriched.append(item)
@@ -3249,7 +3344,7 @@ async def get_cs2_catalog(request):
                 SELECT market_hash_name, lowest_price, median_price, volume, fetched_at,
                    price_source, image_url
                 FROM cs2_steam_prices WHERE market_hash_name = ANY($1::text[])
-                    AND price_source <> 'steam'
+                    AND price_source <> 'steam' AND currency='RUB'
             """, names) if names else []
         price_map = {r["market_hash_name"]: r for r in rows}
         for item in selected:
@@ -3262,10 +3357,9 @@ async def get_cs2_catalog(request):
                 item["market_price_updated_at"] = price["fetched_at"].isoformat()
                 if not item.get("image_url") and price["image_url"]:
                     item["image_url"] = price["image_url"]
-                market_minor = steam_price_to_minor(price["lowest_price"])
-                if market_minor:
-                    item["market_price_minor"] = market_minor
-                    item["value_minor"] = market_minor
+            item.update(market_quote(item.get("market_hash_name"), price))
+            if item["market_price_minor"]:
+                item["value_minor"] = item["market_price_minor"]
     return web.json_response({
         "items": selected,
         "source": "ByMykel/CSGO-API",
@@ -3406,13 +3500,14 @@ async def suggest_upgrade_target(request):
     chosen.update(demo_value_minor=value, value_minor=value,
                   suggested_multiplier=round(value / source_value, 2),
                   suggested_chance_percent=upgrade_basis_points(source_value, value) / 100)
-    async with db.acquire() as conn:
-        quote = await conn.fetchval("""
-            SELECT lowest_price FROM cs2_steam_prices
-            WHERE market_hash_name=$1 AND currency='RUB' AND price_source <> 'steam'
-              AND fetched_at >= NOW() - INTERVAL '7 days'
-        """, chosen.get("market_hash_name"))
-    chosen["market_price_minor"] = steam_price_to_minor(quote)
+    chosen.update(market_quote(chosen.get("market_hash_name")))
+    if not chosen["market_price_minor"]:
+        async with db.acquire() as conn:
+            quote = await conn.fetchrow("""
+                SELECT lowest_price, price_source, fetched_at FROM cs2_steam_prices
+                WHERE market_hash_name=$1 AND currency='RUB' AND price_source <> 'steam'
+            """, chosen.get("market_hash_name"))
+        chosen.update(market_quote(chosen.get("market_hash_name"), quote))
     return web.json_response({
         "item": chosen, "source_value_minor": source_value,
         "desired_target_minor": round(desired), "mode": mode, "value": raw_value,
@@ -5967,7 +6062,11 @@ async def on_startup(app: web.Application):
 
     # Render Free has a 512 MiB memory ceiling. Run one bounded worker and
     # avoid a full-catalog warmup at boot, which can spike memory during deploy.
-    global CS2_PRICE_WORKER_TASK
+    global CS2_PRICE_WORKER_TASK, RUB_TASK, SHELF_TASK
+    if RUB_TASK is None or RUB_TASK.done():
+        RUB_TASK = asyncio.create_task(refresh_rub_prices())
+    if SHELF_TASK is None or SHELF_TASK.done():
+        SHELF_TASK = asyncio.create_task(warm_shelf())
     if CS2_PRICE_WORKER_TASK is None or CS2_PRICE_WORKER_TASK.done():
         CS2_PRICE_WORKER_TASK = asyncio.create_task(cs2_steam_price_worker())
     logger.info("QR BOT PRO started")
@@ -5975,7 +6074,7 @@ async def on_startup(app: web.Application):
 
 async def on_cleanup(app: web.Application):
     global CS2_PRICE_WORKER_TASK, CS2_PRICE_WORKER_TASK_2, CS2_PRICE_WARMUP_TASK
-    for task in (CASE_IMPORT_TASK, CS2_PRICE_WARMUP_TASK, CS2_PRICE_WORKER_TASK, CS2_PRICE_WORKER_TASK_2):
+    for task in (SHELF_TASK, RUB_TASK, CASE_IMPORT_TASK, CS2_PRICE_WARMUP_TASK, CS2_PRICE_WORKER_TASK, CS2_PRICE_WORKER_TASK_2):
         if task is not None:
             task.cancel()
             try:

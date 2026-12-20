@@ -1,16 +1,22 @@
 const priceFormat=new Intl.NumberFormat("ru-RU",{maximumFractionDigits:2});
 function amountLabel(minor,currency="RUB"){
- if(!(Number(minor)>0))return "Нет оценки";
+ if(!(Number(minor)>0))return "Нет цены";
  return priceFormat.format(Number(minor)/100)+" "+({RUB:"₽",EUR:"€",USD:"$"}[currency]||"₽");
 }
 function skinPrice(item){
- if(item.market_price_minor>0)return amountLabel(item.market_price_minor);
- const base=item.value_minor||item.demo_value_minor;
- return base>0?"≈ "+amountLabel(base):"Нет оценки";
+ return amountLabel(item.market_price_minor);
 }
 function casePrice(c){
- const price=amountLabel(c.reference_price_minor,c.reference_currency||c.currency);
- return (c.reference_source==="estimate"?"≈ ":"")+price;
+ if(c.market_price_minor>0)return amountLabel(c.market_price_minor);
+ return c.min_skin_minor>0?"Скины от "+amountLabel(c.min_skin_minor):"Нет цены";
+}
+function priceOrder(a,b,dir){
+ const x=a.market_price_minor,y=b.market_price_minor;
+ return x&&y?dir*(x-y):Number(!!y)-Number(!!x);
+}
+function quoteInfo(x){
+ if(!x.market_price_source||!x.market_price_updated_at)return "";
+ return priceSourceLabel(x.market_price_source)+" · "+new Date(x.market_price_updated_at).toLocaleTimeString("ru-RU",{hour:"2-digit",minute:"2-digit"});
 }
 const savedKey = "shirpdrop.cases.v1";
 let savedCases = new Set(), onlySaved = false, catalogScroll = 0, opening = false;
@@ -46,7 +52,7 @@ function renderCaseCards(){
  const size=c=>Number(c.items_total??c.items?.length??0);
  if(sort==="cheap"||sort==="expensive"){
   const dir=sort==="cheap"?1:-1;
-  list.sort((a,b)=>(a.reference_currency||"RUB").localeCompare(b.reference_currency||"RUB")||dir*(a.reference_price_minor-b.reference_price_minor));
+  list.sort((a,b)=>priceOrder(a,b,dir));
  }
  if(sort==="name")list.sort((a,b)=>a.title.localeCompare(b.title,"ru"));
  if(sort==="items")list.sort((a,b)=>size(b)-size(a));
@@ -124,7 +130,22 @@ function skinArt(x){
  return '<div class="sd-art" aria-hidden="true">'+(x.image_url?'<img loading="lazy" decoding="async" alt="" src="'+esc(x.image_url)+'" onerror="this.remove()">':"")+'<span>◇</span></div>';
 }
 let activePool=null,poolRevision=0,poolLimit=24,poolFailure=false;
+const recentPools=new Map(),pendingPools=new Map();
+function fetchPool(c){
+ if(pendingPools.has(c.id))return pendingPools.get(c.id);
+ const request=api("/api/cases?case="+encodeURIComponent(c.id)).then(d=>{
+  if(!d.case?.items?.length||d.case.id!==c.id)throw Error();
+  recentPools.delete(c.id);
+  recentPools.set(c.id,{pool:d.case,time:Date.now()});
+  if(recentPools.size>5)recentPools.delete(recentPools.keys().next().value);
+  return d.case;
+ }).finally(()=>pendingPools.delete(c.id));
+ pendingPools.set(c.id,request);
+ return request;
+}
 function choosePool(c){
+ const hit=recentPools.get(c.id);
+ if(hit&&Date.now()-hit.time<60000&&hit.pool.items.length===c.items_total)c=hit.pool;
  activePool=c;poolRevision++;poolLimit=24;poolFailure=false;
  $("poolQuery").value="";$("poolSort").value="chance";
  renderPool();
@@ -134,10 +155,9 @@ async function expandPool(c,silent=false){
  const revision=++poolRevision;
  if(!silent)$("poolStatus").textContent="Загружаем все варианты…";
  try{
-  const d=await api("/api/cases?case="+encodeURIComponent(c.id));
+  const pool=await fetchPool(c);
   if(revision!==poolRevision||activePool?.id!==c.id)return;
-  if(!d.case?.items?.length||d.case.id!==c.id)throw Error();
-  activePool=d.case;poolFailure=false;renderPool();
+  activePool=pool;poolFailure=false;renderPool();
  }catch{
   if(revision!==poolRevision||silent)return;
   poolFailure=true;renderPool();
@@ -147,9 +167,9 @@ function renderPool(){
  if(!activePool)return;
  const q=$("poolQuery").value.trim().toLowerCase(),sort=$("poolSort").value;
  const list=activePool.items.filter(x=>[x.name,x.rarity,x.wear,x.phase].join(" ").toLowerCase().includes(q));
- list.sort((a,b)=>sort==="price"?b.value_minor-a.value_minor:sort==="rare"?a.chance_percent-b.chance_percent:b.chance_percent-a.chance_percent);
- $("poolStatus").textContent=poolFailure?"Показана часть состава. Не удалось загрузить остальные предметы.":"Показано "+Math.min(list.length,poolLimit)+" из "+list.length;
- $("caseItems").innerHTML=list.slice(0,poolLimit).map(x=>'<article class="sd-skin" style="--tier:'+tone(x.rarity)+'"><small>'+esc(chanceText(x.chance_percent))+'</small>'+skinArt(x)+'<strong>'+esc(x.name)+'</strong><span>'+esc(x.rarity)+'</span><b>'+skinPrice(x)+'</b></article>').join("")||'<div class="empty">Ничего не найдено</div>';
+ list.sort((a,b)=>sort==="price"?priceOrder(a,b,-1):sort==="rare"?a.chance_percent-b.chance_percent:b.chance_percent-a.chance_percent);
+ $("poolStatus").textContent=poolFailure?"Показана часть состава. Не удалось загрузить остальные предметы.":"Показано "+Math.min(list.length,poolLimit)+" из "+list.length+" · С ценой "+list.filter(x=>x.market_price_minor>0).length;
+ $("caseItems").innerHTML=list.slice(0,poolLimit).map(x=>'<article class="sd-skin" style="--tier:'+tone(x.rarity)+'"><small>'+esc(chanceText(x.chance_percent))+'</small>'+skinArt(x)+'<strong>'+esc(x.name)+'</strong><span>'+esc(x.rarity)+'</span><b>'+skinPrice(x)+'</b><span>'+esc(quoteInfo(x))+'</span></article>').join("")||'<div class="empty">Ничего не найдено</div>';
  $("poolMore").hidden=!poolFailure&&list.length<=poolLimit;
  $("poolMore").textContent=poolFailure?"Повторить загрузку":"Показать ещё "+Math.min(24,list.length-poolLimit);
 }
@@ -187,9 +207,9 @@ function renderInventory(){
  if(!invReady)return;
  const q=$("inventorySearch").value.trim().toLowerCase(),filter=$("inventoryFilter").value,sort=$("inventorySort").value;
  const items=owned.filter(x=>(filter==="all"||(filter==="favorites"?x.is_favorite:x.item_type==="skin"))&&[x.item_name,x.rarity,x.wear].join(" ").toLowerCase().includes(q));
- items.sort((a,b)=>sort==="new"?b.id-a.id:((sort==="low"?1:-1)*(a.value_minor-b.value_minor)||b.id-a.id));
- const total=owned.reduce((sum,x)=>sum+Number(x.value_minor||0),0);
- $("invTotals").innerHTML='<div class="sd-summary"><div><small>Оценка коллекции</small><strong>'+(total?"≈ "+amountLabel(total):"0 ₽")+'</strong></div><div><b>'+itemCount(owned.length)+'</b><span>♥ '+owned.filter(x=>x.is_favorite).length+' в избранном</span></div></div>';
+ items.sort((a,b)=>sort==="new"?b.id-a.id:(priceOrder(a,b,sort==="low"?1:-1)||b.id-a.id));
+ const priced=owned.filter(x=>x.market_price_minor>0),total=priced.reduce((sum,x)=>sum+Number(x.market_price_minor),0);
+ $("invTotals").innerHTML='<div class="sd-summary"><div><small>С ценой '+priced.length+' из '+owned.length+'</small><strong>'+(total?amountLabel(total):"Нет цены")+'</strong></div><div><b>'+itemCount(owned.length)+'</b><span>♥ '+owned.filter(x=>x.is_favorite).length+' в избранном</span></div></div>';
  $("invCount").textContent=items.length?"Показано "+Math.min(invLimit,items.length)+" из "+items.length:"";
  $("invMore").hidden=items.length<=invLimit;
  const host=$("inventory");
@@ -198,7 +218,7 @@ function renderInventory(){
   host.querySelector("button").onclick=()=>{if(!owned.length)return switchTab("cases");$("inventorySearch").value="";$("inventoryFilter").value="all";renderInventory()};
   return;
  }
- host.innerHTML=items.slice(0,invLimit).map(x=>'<article class="sd-skin" style="--tier:'+tone(x.rarity)+'"><button aria-label="Избранное" class="save" aria-pressed="'+!!x.is_favorite+'" data-inv-fav="'+Number(x.id)+'" '+(saving.has(x.id)?"disabled":"")+'>'+(x.is_favorite?"♥":"♡")+'</button>'+skinArt(x)+'<strong>'+esc(x.item_name)+'</strong><span>'+esc(x.rarity)+'</span><b>'+skinPrice(x)+'</b><button class="sd-btn" data-inv-upgrade="'+Number(x.id)+'">В апгрейд →</button></article>').join("");
+ host.innerHTML=items.slice(0,invLimit).map(x=>'<article class="sd-skin" style="--tier:'+tone(x.rarity)+'"><button aria-label="Избранное" class="save" aria-pressed="'+!!x.is_favorite+'" data-inv-fav="'+Number(x.id)+'" '+(saving.has(x.id)?"disabled":"")+'>'+(x.is_favorite?"♥":"♡")+'</button>'+skinArt(x)+'<strong>'+esc(x.item_name)+'</strong><span>'+esc(x.rarity)+'</span><b>'+skinPrice(x)+'</b><span>'+esc(quoteInfo(x))+'</span><button class="sd-btn" data-inv-upgrade="'+Number(x.id)+'">В апгрейд →</button></article>').join("");
  host.querySelectorAll("[data-inv-upgrade]").forEach(b=>b.onclick=()=>upgradeInventoryItem(Number(b.dataset.invUpgrade)));
  host.querySelectorAll("[data-inv-fav]").forEach(b=>b.onclick=async()=>{
   const id=Number(b.dataset.invFav);if(saving.has(id))return;

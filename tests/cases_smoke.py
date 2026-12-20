@@ -3,7 +3,7 @@ from pathlib import Path
 import json,os
 folder=Path(__file__).resolve().parents[1]/'static'
 items=[dict(name='Aurora '+str(i),rarity='Rare',chance_percent=5,inventory_id=i,market_price_minor=12500 if i else None,value_minor=5000) for i in range(20)]
-cases=[dict(id=i+1,reference_price_minor=2900+i*10000,reference_currency="RUB",title=n+' Case',items=items,items_total=20) for i,n in enumerate(['Spectrum 2','Revolution','Operation Broken Fang','Prisma','Horizon','Gamma','Gallery','Chroma 3'])]
+cases=[dict(id=i+1,reference_price_minor=1,market_price_minor=2900+i*10000,reference_currency="RUB",title=n+' Case',items=items,items_total=20) for i,n in enumerate(['Spectrum 2','Revolution','Operation Broken Fang','Prisma','Horizon','Gamma','Gallery','Chroma 3'])]
 def route(r):
  u=r.request.url.split('/')[-1].split('?')[0]
  if u=='telegram-web-app.js':return r.fulfill(body="window.Telegram={WebApp:{ready(){},expand(){},initData:'fixture'}}")
@@ -23,7 +23,7 @@ assert t.locator(".action").first.inner_text().startswith("729 ₽")
 t.select_option("#caseSort","cheap")
 t.locator('[data-case-select]').first.click(timeout=2000)
 
-assert "≈ 50 ₽" in t.inner_text("#caseItems")
+assert "Нет цены" in t.inner_text("#caseItems")
 assert "125 ₽" in t.inner_text("#caseItems")
 t.click('[data-qty="5"]')
 t.click('#quickOpenCase')

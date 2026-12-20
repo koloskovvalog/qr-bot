@@ -1008,7 +1008,7 @@ body.cases-store .bottom-nav button{font-size:8px;white-space:nowrap}
  <input id="caseSearch" class="search" type="search" aria-label="Поиск кейса" placeholder="Поиск кейса">
  <select id="caseSort" class="search" aria-label="Сортировка кейсов"><option value="featured">По умолчанию</option><option value="cheap">Сначала дешевле</option><option value="expensive">Сначала дороже</option><option value="name">По названию</option><option value="items">Больше предметов</option><option value="newest">Сначала новые</option></select>
 </div>
-<p class="price-note">Бесплатные открытия · Цены справочные · ≈ оценка</p>
+<p class="price-note">Открытие бесплатно · Цены кейсов на Market.CSGO в ₽</p>
 <div id="caseCards" class="case-catalog-grid"><div class="empty">Загрузка каталога кейсов…</div></div>
 </div>
 <div id="caseDetailPanel" class="case-detail-page" hidden>
@@ -1021,7 +1021,7 @@ body.cases-store .bottom-nav button{font-size:8px;white-space:nowrap}
  </div>
  <div class="case-detail-contents">
   <div class="section"><h2>Содержимое кейса</h2><span class="count">Вероятности выпадения</span></div>
-  <p class="price-note">Цены скинов в ₽. Знак ≈ означает демо-оценку без свежей котировки.</p>
+  <p class="price-note">Цены предложений в ₽ с учётом износа. Редкие узоры и фазы отдельно не оцениваются.</p>
   <div class="pool-tools">
    <input id="poolQuery" type="search" placeholder="Поиск скина" aria-label="Поиск по составу">
    <select id="poolSort" aria-label="Сортировка состава"><option value="chance">По шансу</option><option value="rare">Сначала редкие</option><option value="price">Сначала дорогие</option></select>
@@ -1075,7 +1075,7 @@ body.cases-store .bottom-nav button{font-size:8px;white-space:nowrap}
 <section id="inventoryView" hidden>
  <div class="section"><h2>Мой инвентарь</h2><button id="invRefresh" class="sd-btn">Обновить</button></div>
  <div id="invTotals"></div><div class="inventory-toolbar"><input id="inventorySearch" class="search" placeholder="Поиск предметов…"><select id="inventoryFilter" class="search"><option value="all">Все предметы</option><option value="favorites">Избранное</option><option value="skins">Только скины</option></select><select id="inventorySort" class="search"><option value="price">Сначала дорогие</option><option value="new">Сначала новые</option><option value="low">Сначала дешёвые</option></select></div>
- <p class="price-note">≈ — демо-оценка. Для апгрейда используются баллы редкости.</p><div id="invCount" aria-live="polite"></div><div id="inventory"><div class="empty">Загрузка…</div></div><button class="sd-btn" id="invMore" hidden>Показать ещё</button>
+ <p class="price-note">В сумму входят только предметы с котировкой. Апгрейд использует баллы редкости.</p><div id="invCount" aria-live="polite"></div><div id="inventory"><div class="empty">Загрузка…</div></div><button class="sd-btn" id="invMore" hidden>Показать ещё</button>
 </section>
 <section id="creatorCasesView" hidden>
  <div class="section"><h2>Авторские кейсы</h2><span class="count">CREATOR CASES</span></div>
@@ -1200,7 +1200,7 @@ function renderSkinCatalog(){
   '<div class="skin-meta">'+(x.wear?'<span class="skin-tag">'+esc(x.wear)+'</span>':'')+
   (x.stattrak?'<span class="skin-tag">StatTrak™</span>':'')+(x.souvenir?'<span class="skin-tag">Souvenir</span>':'')+
   (x.phase?'<span class="skin-tag">'+esc(x.phase)+'</span>':'')+'</div>'+
-  '<div class="skin-price">'+(x.steam_lowest_price?esc(x.steam_lowest_price):'Рыночная цена уточняется')+
+  '<div class="skin-price">'+(skinPrice(x))+
   '<small>'+(x.market_price_source?'Источник: '+esc(priceSourceLabel(x.market_price_source)):'Котировка пока не получена')+'</small></div>'+
   (x.market_price_updated_at?'<div class="muted">Обновлено: '+new Date(x.market_price_updated_at).toLocaleString("ru-RU")+'</div>':'<div class="muted">Ожидает рыночную котировку</div>')+
   '</article>').join("");
@@ -1220,7 +1220,7 @@ async function loadSkinCatalog(reset=true){
   skinCatalogTotal=Number(d.total||0);skinCatalogHasMore=Boolean(d.has_more);
   skinCatalogPending=Number(d.price_pending_count||0);
   skinCatalogPage=Number(d.page||0)+1;
-  $("skinPriceNote").textContent="Котировка — минимальная доступная цена предложения среди Steam, Skinport, CSFloat, BUFF163 и YouPin через OpenSkin; если её нет, используется цена Steam. Курс USD/RUB обновляется раз в час. Цены без подтверждённой котировки не подменяются оценками.";
+  $("skinPriceNote").textContent="Предложения Market.CSGO в рублях. При отсутствии цены используем резервные котировки за последние сутки.";
  }catch(e){if(reset)$("skinGrid").innerHTML='<div class="empty">'+esc(e.message)+'</div>';toast(e.message)}
  finally{
   skinCatalogBusy=false;renderSkinCatalog();
@@ -1232,7 +1232,7 @@ async function loadSkinCatalog(reset=true){
 }
 function priceSourceLabel(source){
  const key=String(source||"").replace(/^openskin_/,"").toLowerCase();
- return ({steam:"Steam",skinport:"Skinport",buff:"BUFF163",youpin:"YouPin",csfloat:"CSFloat",market:"OpenSkin market"})[key]||key.replace(/_/g," ").toUpperCase();
+ return ({market_csgo_rub:"Market.CSGO",steam:"Steam",skinport:"Skinport",buff:"BUFF163",youpin:"YouPin",csfloat:"CSFloat",market:"OpenSkin market"})[key]||key.replace(/_/g," ").toUpperCase();
 }
 function initSkinCatalog(){
  $("skinSearch").oninput=()=>{skinCatalogQuery=$("skinSearch").value.trim();clearTimeout(skinSearchTimer);clearTimeout(skinPricePollTimer);skinPricePollAttempts=0;skinSearchTimer=setTimeout(()=>loadSkinCatalog(true),180)};
@@ -1265,7 +1265,7 @@ let caseSearchTimer=null,priceRefreshTimer=null;
 async function refreshVisiblePrices(){
  if(document.hidden||$("casesView").hidden||opening||casesLoadPromise)return;
  try{
-  const d=await api("/api/cases?view=compact",{cache:"no-store"});
+  const d=await api("/api/cases?view=shelf",{cache:"no-store"});
   if(!d.items?.length||opening||casesLoadPromise)return;
   casesData=d.items;casesLoadedAt=Date.now();
   renderCaseCards();
@@ -1273,7 +1273,7 @@ async function refreshVisiblePrices(){
   if(current&&!$("caseDetailPanel").hidden){
    if(activePool?.id===current.id)void expandPool(current,true);
    const quote=document.querySelector(".caseQuote strong");
-   if(quote)quote.textContent=casePrice(current);
+   if(quote){quote.textContent=casePrice(current);quote.nextElementSibling.textContent=quoteInfo(current)}
   }
  }catch{ /* Keep the last successful prices on screen. */ }
 }
@@ -1316,7 +1316,7 @@ function selectCase(caseId){
  const enabled=canOpen(c);
  stage.innerHTML=`<div class="heroArt" style="--ink:${caseTint(c)}">${cover(c)}</div>
   <h2>${esc(c.title)}</h2>
-  <div class="caseQuote"><strong>${casePrice(c)}</strong> ${c.reference_source==="estimate"?"оценка по составу":"справочная цена"}</div>
+  <div class="caseQuote"><strong>${casePrice(c)}</strong> <span>${esc(quoteInfo(c))}</span></div>
   <div class="muted">${itemCount(c.items_total??c.items?.length??0)} · ${enabled?"Бесплатно":"Только просмотр"}</div>
   <div class="case-open-controls">
    ${enabled&&initData?`<div role="group" aria-label="Количество кейсов" class="numbers">
@@ -1347,10 +1347,10 @@ async function loadCases(force=false){
  if(!force&&casesData.length&&Date.now()-casesLoadedAt<60000){renderCaseCards();if(homeCasePendingId){const c=casesData.find(x=>x.id===Number(homeCasePendingId));if(c)selectCase(c.id);homeCasePendingId=null;}return}
  if(casesLoadPromise)return casesLoadPromise;
  casesLoadPromise=(async()=>{try{
-  const d=await api("/api/cases?view=compact");casesData=d.items||[];casesLoadedAt=Date.now();
+  const d=await api("/api/cases?view=shelf");casesData=d.items||[];casesLoadedAt=Date.now();
   if(casesData.length){
-   clearTimeout(priceRefreshTimer);
-   priceRefreshTimer=setTimeout(refreshVisiblePrices,35000);
+   clearInterval(priceRefreshTimer);
+   priceRefreshTimer=setInterval(refreshVisiblePrices,60000);
   }
   $("caseSearch").oninput=()=>{clearTimeout(caseSearchTimer);caseSearchTimer=setTimeout(renderCaseCards,60)};
   $("caseSort").onchange=renderCaseCards;
@@ -1440,7 +1440,7 @@ async function openCase(mode="spin"){
    const price=skinPrice(x);
    const inventoryLink='<button class="to-inventory" onclick="switchTab(&quot;inventory&quot;)">Инвентарь</button>';
    return '<article class="case-win-card">'+(x.image_url?'<img src="'+esc(x.image_url)+'" alt="'+esc(x.name)+'" loading="lazy">':'<div class="item-thumb-placeholder">CS2</div>')+'<small>ПРЕДМЕТ '+(index+1)+'</small><strong>'+esc(x.name)+'</strong><span>'+esc(x.rarity)+' · '+esc(chanceText(x.chance_percent))+'</span>'+skinMetaTags(x)+'<b>'+price+'</b><div class="case-win-actions"><button class="case-upgrade-btn" onclick="upgradeInventoryItem('+x.inventory_id+',&quot;skin&quot;)">В апгрейд</button>'+inventoryLink+'</div></article>';
-  }).join("")+'</div><p class="case-demo-note">Виртуальные предметы без вывода в Steam. ≈ — демо-оценка.</p>';
+  }).join("")+'</div><p class="case-demo-note">Виртуальные предметы без вывода в Steam.</p>';
   rememberCase(Number(id));
   reveal($("caseResult"));
   toast("В инвентарь добавлено: "+wins.length);
@@ -1584,7 +1584,7 @@ document.querySelectorAll("[data-nav],[data-go]").forEach(b=>b.onclick=()=>switc
 $("walletTopupBtn").onclick=openWalletTopup;$("walletTopupClose").onclick=closeWalletTopup;$("walletTopupPay").onclick=submitWalletTopup;$("walletTopupModal").addEventListener("click",e=>{if(e.target.id==="walletTopupModal")closeWalletTopup()});
 $("refreshLiveDrops").onclick=()=>loadLiveDrops(true);
 </script>
-<script src="/showroom.js?v=5"></script>
+<script src="/showroom.js?v=6"></script>
 <script src="/upgrade.js?v=5"></script>
 <script>
 loadDemoClaimStatus();
