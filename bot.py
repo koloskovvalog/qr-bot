@@ -18,7 +18,8 @@ import aiohttp
 from aiohttp import web
 from aiogram import Bot, Dispatcher, types, F
 from aiogram.dispatcher.event.bases import SkipHandler
-from aiogram.filters import Command
+from aiogram.filters import Command, CommandObject
+from p2p_buyer_reply import REVIEW as P2P_REPLY_REVIEW, buyer_reply
 from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup, WebAppInfo, MenuButtonWebApp
 from aiogram.webhook.aiohttp_server import SimpleRequestHandler, setup_application
 
@@ -2443,6 +2444,17 @@ async def handle_payment_verification_code(message: types.Message):
             WHERE user_id=$1
         """, user_id, attempts, blocked)
     await message.answer("❌ Неверный код. " + ("Попытки временно заблокированы на 15 минут." if blocked else f"Осталось попыток: {5-attempts}."))
+
+
+@dp.message(Command("p2p_reply"))
+async def cmd_p2p_buyer_reply(message: types.Message, command: CommandObject):
+    if not message.from_user or message.chat.type != "private" or not is_admin(message.from_user.id):
+        return
+    if not command.args:
+        await message.answer("Вставь вопрос после команды, например: /p2p_reply Как оплатить?")
+        return
+    draft = buyer_reply(command.args)
+    await message.answer(("Черновик ответа (не отправлен):\n\n" + draft) if draft else P2P_REPLY_REVIEW)
 
 
 @dp.message(Command("new"))
