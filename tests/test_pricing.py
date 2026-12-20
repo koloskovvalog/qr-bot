@@ -1,5 +1,6 @@
 """Offline pricing and startup checks. No external credentials required."""
 import os
+import json
 import unittest
 from unittest.mock import patch
 from types import SimpleNamespace
@@ -20,6 +21,16 @@ class Pricing(unittest.TestCase):
         self.assertEqual(bot.upgrade_basis_points(30000,80000),2813)
         with self.assertRaises(ValueError):
             bot.upgrade_basis_points(12000,12000)
+
+    def test_case_response_sizes_and_identity(self):
+        data={"items":[{"id":7,"items":list(range(703))}]}
+        def fetch(query):
+            return json.loads(bot.case_response(data,SimpleNamespace(query=query)).text)
+        self.assertEqual(len(fetch({"view":"compact"})["items"][0]["items"]),4)
+        self.assertEqual(len(fetch({})["items"][0]["items"]),48)
+        self.assertEqual(fetch({"case":"7"})["case"]["items"][-1],702)
+        with self.assertRaises(bot.web.HTTPNotFound):
+            fetch({"case":"8"})
 
     def test_reference(self):
         case = dict(reference_price_minor=0, price_minor=0, currency="RUB")

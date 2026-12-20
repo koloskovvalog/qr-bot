@@ -61,3 +61,90 @@ img+.crate{display:none}
 .action b{font-size:clamp(14px,4vw,18px);overflow-wrap:anywhere;letter-spacing:-.3px}
 #caseItems .case-chance{color:#c5f781;font-size:14px;font-weight:700}
 #caseCatalogPanel .case-catalog-toolbar{grid-template-columns:minmax(0,1fr) minmax(124px,44%)}
+
+/* Catalog, contents and collection */
+#featuredCase{margin:0 0 12px}
+.daily{display:grid;grid-template-columns:55% 45%;position:relative;isolation:isolate;text-align:left;width:100%;border:1px solid #536e51;overflow:hidden;padding:0;border-radius:20px;background:radial-gradient(ellipse at 87% 45%,#64814f,#293d37 45%,#152326 82%);color:white}
+.daily:before{content:"";position:absolute;inset:0;z-index:-1;background:repeating-linear-gradient(124deg,transparent 0 26px,#ccff8515 27px 28px);mask-image:linear-gradient(90deg,transparent 20%,black)}
+.daily>div:first-child{padding:16px 0 15px 16px;display:grid;gap:6px;justify-items:start}
+.daily small{font-size:10px;font-weight:850;letter-spacing:1.55px;color:#c5f781}
+.daily strong{font-size:clamp(18px,5vw,25px);line-height:1.12;letter-spacing:-.4px;overflow-wrap:anywhere}
+.daily span{color:#c1cece;font-size:12px}
+.daily b{display:block;color:#182712;background:#c5f781;padding:9px 14px;border-radius:11px;font-size:13px;margin-top:5px}
+.daily-art{color:#c5f781;position:relative;display:grid;place-items:center}
+.daily-art img,.daily-art .crate{position:absolute;width:110%;height:90%;object-fit:contain;filter:drop-shadow(0 11px 9px #060e15a6);transform:rotate(-9deg)}
+.shelf-types{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin-bottom:10px}
+.sd-btn,.shelf-types button{color:#dbe5ed;background:#192531;border:1px solid #344655;font-weight:650;font-size:13px;min-height:40px;padding:8px 11px;border-radius:12px}
+.shelf-types button{flex:1;font-size:12px;white-space:nowrap;min-height:37px;padding:7px}
+.shelf-types button[aria-pressed=true]{background:#243928;color:#c5f781;border-color:#789f54}
+.pool-tools,.profile-actions,#inventoryView .inventory-toolbar{display:grid!important;grid-template-columns:minmax(0,1fr) minmax(0,1fr)!important;gap:8px}
+.pool-tools>* ,#inventoryView .inventory-toolbar>*{min-width:0;width:100%;border:1px solid #334455;background:#111a21;color:#e3edf6;padding:8px 10px;border-radius:12px;font-size:13px;height:44px}
+#inventoryView .inventory-toolbar input,#poolQuery{font-size:16px}
+#inventoryView .inventory-toolbar input{grid-column:1/-1}
+#caseDetailPanel #caseItems,#inventoryView #inventory{display:grid!important;grid-template-columns:repeat(auto-fill,minmax(min(150px,47%),1fr))!important;gap:10px}
+.sd-skin{position:relative;display:flex;flex-direction:column;min-width:0;align-items:stretch;text-align:left;border:1px solid #293745;border-radius:17px;padding:10px;overflow:hidden;background:linear-gradient(175deg,color-mix(in srgb,var(--tier) 11%,#141c27),#121b25 66%)}
+.sd-skin>small{font-size:11px;font-weight:750;color:var(--tier);font-variant-numeric:tabular-nums}
+.sd-art{height:96px;display:grid;place-items:center;position:relative;color:var(--tier);background:radial-gradient(ellipse,color-mix(in srgb,var(--tier) 17%,transparent),transparent 72%)}
+.sd-art img{position:absolute;object-fit:contain;width:94%;height:95%;filter:drop-shadow(0 7px 6px #0007)}
+.sd-art span{font-size:32px;font-weight:800}
+.sd-art img+span{display:none}
+.sd-skin strong{font-size:13px;line-height:1.35;overflow-wrap:anywhere;margin:4px 0}
+.sd-skin>span{font-size:11px;color:var(--tier);margin:0 0 10px}
+.sd-skin>b{font-size:15px;margin-top:auto}
+.sd-skin .save{z-index:2}
+.sd-skin .sd-btn,#poolMore,#invMore,#craftReset{width:100%;margin-top:10px;color:#c5f781}
+#invCount{font-size:12px;color:#aec1cf;margin:8px 1px}
+.sd-summary,#playerCard{border-radius:18px;border:1px solid #394e52;background:linear-gradient(120deg,#1c3234,#172331);display:flex;gap:12px;align-items:center;padding:17px;overflow-wrap:anywhere}
+.sd-summary{justify-content:space-between}
+.sd-summary div,#playerCard div,#profileStats>div,.sd-event>span{display:grid;min-width:0;gap:6px}
+.sd-summary strong{font-size:21px;color:#c5f781}
+.sd-summary b{font-size:14px}
+.sd-summary small,.sd-summary span,#playerCard small,#profileStats small,.sd-event small{font-size:12px;color:#aabfce}
+#playerCard>span{display:grid;place-items:center;width:47px;flex:none;aspect-ratio:1;border-radius:50%;background:#c5f781;color:#14251e;font-size:22px;font-weight:900}
+#playerCard strong{font-size:19px}
+#profileStats{display:grid;grid-template-columns:1fr 1fr 1.25fr;gap:7px;margin:10px 0}
+#profileStats>div{background:#151f29;border-radius:13px;padding:12px 6px;text-align:center;align-content:center;overflow-wrap:anywhere}
+#profileStats strong{font-size:18px;color:#c5f781}
+.profile-actions{margin-bottom:14px}
+.sd-event{width:100%;border:0;border-bottom:1px solid #253544;background:transparent;color:#e1eaf2;display:grid;align-items:center;text-align:left;gap:10px;grid-template-columns:64px minmax(0,1fr) 18px;padding:9px 0;overflow-wrap:anywhere}
+.sd-event .sd-art{height:56px;border-radius:10px;background-color:#131e28}
+.sd-event b{font-size:18px;color:#c5f781}
+#caseDropHistory{max-height:none;overflow:visible}
+#inventoryView .empty,#caseItems .empty,#profileStats .empty{grid-column:1/-1}
+#caseDetailPanel #caseItems[hidden],#inventoryView #inventory[hidden]{display:none!important}
+#inventory .empty .sd-btn{margin-top:10px}
+body.cases-store .top{padding-top:max(8px,env(safe-area-inset-top))}
+#caseCatalogPanel .price-note{font-size:11px}
+@media(max-width:365px){.shelf-types button{font-size:11px;padding:5px}.sd-summary{padding:12px}.sd-summary strong{font-size:17px}.sd-skin{padding:8px}.sd-skin .sd-btn{padding:5px}.pool-tools #poolQuery{font-size:14px}}
+#craftingView{--craft:#c5f781}
+#craftingView .craft-controls{margin:12px 0}
+#craftingView .craft-matches{margin-bottom:10px;font-size:13px}
+#craftingView .craft-parts{grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+.part{--tier:#94abc3;display:grid;grid-template-rows:auto 68px 1fr auto;gap:6px;min-width:0;background:#141f2a;border:1px solid #334455;border-radius:16px;text-align:center;padding:11px 6px 6px}
+.part.matched{--tier:#c5f781;border-color:#96ce67;background:#203129}
+.part .sd-art{height:68px;font-size:23px}
+.part small{color:var(--tier);font-weight:750;font-size:12px}
+.part strong{overflow-wrap:anywhere;font-size:12px;min-height:32px}
+.part button{font-size:13px;font-weight:800;border:0;border-radius:11px;min-height:50px;color:#0f1b18;background:#c5f781}
+.part button span{display:block;font-size:11px;font-weight:600;margin-top:3px}
+.part button:disabled{opacity:.55}
+#craftingView .craft-claim{border:0;padding:0}
+#craftingView .craft-claim button{font-size:17px;color:#9eb0bc}
+#craftingView .craft-claim button.ready{background:#c5f781;color:#0e1a09;border-radius:13px}
+#craftingView .craft-claim button.ready small{color:#2c4321}
+#craftingView .craft-catalog{margin-top:12px}
+#craftingView .craft-skin-copy b,#craftingView .craft-balance{color:#c5f781}
+#craftingView .craft-skin-copy{overflow-wrap:anywhere}
+@media(max-width:365px){#craftingView .craft-head h2{font-size:18px}.part button{font-size:11px}}
+#openFeed{color:#d5ecdf;border:1px solid #405456;background:#19262b;border-radius:20px;min-height:37px;font-size:12px;padding:7px 12px;font-weight:650}
+#openFeed:before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:#c5f781;box-shadow:0 0 7px #c5f78177;margin-right:6px}
+#dropFeed{width:min(94vw,520px);max-width:95vw;max-height:82dvh;background:#101920;color:white;border:1px solid #374651;padding:0 15px 15px;border-radius:19px;overscroll-behavior:contain}
+#dropFeed::backdrop{background:#050a10c9;backdrop-filter:blur(5px)}
+#dropFeed .au-head:first-child{position:sticky;top:0;padding:13px 0;background:#101920;z-index:2}
+#dropFeed .sd-event{grid-template-columns:65px 1fr}
+#dropFeed .sd-event small,#liveDropsUpdated{color:#a7bac7;font-size:12px}
+body:has(#dropFeed[open]){overflow:hidden}
+body.cases-store .top .pill{margin-left:auto;margin-right:8px;letter-spacing:.5px}
+#caseDetailPanel .case-demo-claim-panel{border-color:#344b43;background:#152425;padding:10px 12px}
+#caseDetailPanel .case-demo-claim-panel[hidden]{display:none!important}
+#caseDetailPanel #claimDemoCase{margin-top:0!important;padding:10px;background:#233b30!important;border:1px solid #577951;color:#c5f781!important;box-shadow:none!important}

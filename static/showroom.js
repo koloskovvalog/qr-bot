@@ -38,7 +38,11 @@ function cover(c) {
 }
 function renderCaseCards(){
  const host=$("caseCards"),q=$("caseSearch").value.trim().toLowerCase(),sort=$("caseSort").value;
- const list=casesData.filter(c=>(!onlySaved||savedCases.has(c.id)) && (c.title+" "+(c.description||"")).toLowerCase().includes(q));
+ let list=casesData.filter(c=>(!onlySaved||savedCases.has(c.id)) && (c.title+" "+(c.description||"")).toLowerCase().includes(q));
+ const inShelf=c=>shelf==="all"||(shelf==="classic"&&/ case$/i.test(c.title))||(shelf==="special"&&!/ case$/i.test(c.title))||(shelf==="recent"&&recent.includes(c.id));
+ list=list.filter(inShelf);
+ if(shelf==="recent"&&sort==="featured")list.sort((a,b)=>recent.indexOf(a.id)-recent.indexOf(b.id));
+ feature(list,q);
  const size=c=>Number(c.items_total??c.items?.length??0);
  if(sort==="cheap"||sort==="expensive"){
   const dir=sort==="cheap"?1:-1;
@@ -58,8 +62,8 @@ function renderCaseCards(){
    '<button class="save" data-save="'+id+'" aria-label="Избранное · '+title+'" aria-pressed="'+saved+'">'+(saved?'♥':'♡')+'</button></article>';
  }).join("");
  if(!list.length){
-  host.innerHTML='<div class="empty">'+(onlySaved&&!q?'Нажми ♡ на кейсе, чтобы сохранить его здесь.':'Кейсы не найдены.')+'<br><button class="buy" id="resetCases">Все кейсы</button></div>';
-  $("resetCases").onclick=()=>{onlySaved=false;$("caseSearch").value="";renderCaseCards()};
+  host.innerHTML='<div class="empty">'+(shelf==="recent"&&!q?"Здесь появятся открытые на этом устройстве кейсы.":onlySaved&&!q?'Нажми ♡ на кейсе, чтобы сохранить его здесь.':'Кейсы не найдены.')+'<br><button class="buy" id="resetCases">Все кейсы</button></div>';
+  $("resetCases").onclick=()=>{onlySaved=false;setShelf("all");$("caseSearch").value="";renderCaseCards()};
  }
  host.querySelectorAll("[data-case-select]").forEach(b=>b.onclick=()=>selectCase(b.dataset.caseSelect));
  host.querySelectorAll("[data-save]").forEach(b=>b.onclick=()=>{
@@ -70,7 +74,7 @@ function renderCaseCards(){
  });
  if(focus)host.querySelector('[data-save="'+focus+'"]')?.focus({preventScroll:true});
 }
-$("savedFilter").onclick=()=>{if(casesData.length){onlySaved=!onlySaved;renderCaseCards()}};
+$("savedFilter").onclick=()=>{if(casesData.length){setShelf("all");onlySaved=!onlySaved;renderCaseCards()}};
 function syncBack(){
  const back=tg?.BackButton;
  if(!back || (tg.isVersionAtLeast&&!tg.isVersionAtLeast("6.1")))return;
@@ -80,3 +84,162 @@ tg?.BackButton?.onClick?.(()=>{if(!$("casesView").hidden&&!$("caseDetailPanel").
 function reveal(el){
  if(!$("casesView").hidden)el.scrollIntoView({block:"center",behavior:matchMedia("(prefers-reduced-motion: reduce)").matches?"instant":"smooth"});
 }
+
+let shelf="all",recent=[];
+try{const ids=JSON.parse(localStorage.getItem("shirpd.recent")||"[]");if(Array.isArray(ids))recent=ids.filter(Number.isInteger).slice(0,12)}catch{}
+function rememberCase(id){
+ recent=[id,...recent.filter(x=>x!==id)].slice(0,12);
+ try{localStorage.setItem("shirpd.recent",JSON.stringify(recent))}catch{}
+}
+function setShelf(value){
+ shelf=value;
+ document.querySelectorAll("[data-shelf]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.shelf===shelf)));
+}
+document.querySelectorAll("[data-shelf]").forEach(b=>b.onclick=()=>{
+ if(!casesData.length)return;
+ onlySaved=false;setShelf(b.dataset.shelf);renderCaseCards();
+});
+function feature(list,q){
+ const host=$("featuredCase"),available=list.filter(canOpen);
+ host.hidden=!!q||onlySaved||shelf!=="all"||$("caseSort").value!=="featured"||!available.length;
+ if(host.hidden)return;
+ const c=available[Math.floor(Date.now()/86400000)%available.length];
+ host.innerHTML='<button class="daily"><div><small>КЕЙС ДНЯ</small><strong>'+esc(c.title)+'</strong><span>'+itemCount(c.items_total||c.items.length)+'</span><b>К кейсу　→</b></div><div class="daily-art">'+cover(c)+'</div></button>';
+ host.firstElementChild.onclick=()=>selectCase(c.id);
+}
+function chanceText(value){
+ const n=Number(value);
+ return n<.01?"<0,01%":n.toFixed(2).replace(".",",")+"%";
+}
+function tone(rarity){
+ const label=String(rarity).toLowerCase();
+ if(/contraband|extraordinary|контрабанд/.test(label))return "#ffcd69";
+ if(/covert|тайное/.test(label))return "#ff7d86";
+ if(/classified|засекреч/.test(label))return "#ef86e2";
+ if(/restricted|запрещ/.test(label))return "#bb99ff";
+ if(/mil-spec|армей/.test(label))return "#85acff";
+ return "#94d5e8";
+}
+function skinArt(x){
+ return '<div class="sd-art" aria-hidden="true">'+(x.image_url?'<img loading="lazy" decoding="async" alt="" src="'+esc(x.image_url)+'" onerror="this.remove()">':"")+'<span>◇</span></div>';
+}
+let activePool=null,poolRevision=0,poolLimit=24,poolFailure=false;
+function choosePool(c){
+ activePool=c;poolRevision++;poolLimit=24;poolFailure=false;
+ $("poolQuery").value="";$("poolSort").value="chance";
+ renderPool();
+ if(c.items_total>c.items.length)void expandPool(c);
+}
+async function expandPool(c,silent=false){
+ const revision=++poolRevision;
+ if(!silent)$("poolStatus").textContent="Загружаем все варианты…";
+ try{
+  const d=await api("/api/cases?case="+encodeURIComponent(c.id));
+  if(revision!==poolRevision||activePool?.id!==c.id)return;
+  if(!d.case?.items?.length||d.case.id!==c.id)throw Error();
+  activePool=d.case;poolFailure=false;renderPool();
+ }catch{
+  if(revision!==poolRevision||silent)return;
+  poolFailure=true;renderPool();
+ }
+}
+function renderPool(){
+ if(!activePool)return;
+ const q=$("poolQuery").value.trim().toLowerCase(),sort=$("poolSort").value;
+ const list=activePool.items.filter(x=>[x.name,x.rarity,x.wear,x.phase].join(" ").toLowerCase().includes(q));
+ list.sort((a,b)=>sort==="price"?b.value_minor-a.value_minor:sort==="rare"?a.chance_percent-b.chance_percent:b.chance_percent-a.chance_percent);
+ $("poolStatus").textContent=poolFailure?"Показана часть состава. Не удалось загрузить остальные предметы.":"Показано "+Math.min(list.length,poolLimit)+" из "+list.length;
+ $("caseItems").innerHTML=list.slice(0,poolLimit).map(x=>'<article class="sd-skin" style="--tier:'+tone(x.rarity)+'"><small>'+esc(chanceText(x.chance_percent))+'</small>'+skinArt(x)+'<strong>'+esc(x.name)+'</strong><span>'+esc(x.rarity)+'</span><b>'+skinPrice(x)+'</b></article>').join("")||'<div class="empty">Ничего не найдено</div>';
+ $("poolMore").hidden=!poolFailure&&list.length<=poolLimit;
+ $("poolMore").textContent=poolFailure?"Повторить загрузку":"Показать ещё "+Math.min(24,list.length-poolLimit);
+}
+$("poolQuery").oninput=$("poolSort").onchange=()=>{poolLimit=24;renderPool()};
+$("poolMore").onclick=()=>{if(poolFailure)return expandPool(activePool);poolLimit+=24;renderPool()};
+
+async function inventoryPages(fetchPage=api){
+ const all=[];let before=null;
+ do{
+  const r=await fetchPage("/api/inventory"+(before?"?before="+before:""));
+  all.push(...(r.items||[]));
+  if(r.next_cursor&&before&&Number(r.next_cursor)>=before)throw Error("Не удалось обновить страницу инвентаря");
+  before=Number(r.next_cursor)||null;
+ }while(before);
+ return all;
+}
+let owned=[],invRevision=0,invLimit=24,invReady=false;
+const saving=new Set();
+function retryPanel(host,action){
+ host.innerHTML='<div class="empty">'+(initData?'Не удалось загрузить данные. <button class="sd-btn">Повторить</button>':'Открой приложение в Telegram.')+'</div>';
+ const button=host.querySelector("button");if(button)button.onclick=action;
+}
+async function showInventory(){
+ const current=++invRevision;
+ invReady=false;invLimit=24;
+ $("inventory").innerHTML='<div class="empty">Обновляем инвентарь…</div>';
+ $("invCount").textContent="";$("invTotals").replaceChildren();$("invMore").hidden=true;
+ try{
+  const data=await inventoryPages();
+  if(current!==invRevision)return;
+  owned=data;invReady=true;renderInventory();
+ }catch{if(current===invRevision)retryPanel($("inventory"),showInventory)}
+}
+function renderInventory(){
+ if(!invReady)return;
+ const q=$("inventorySearch").value.trim().toLowerCase(),filter=$("inventoryFilter").value,sort=$("inventorySort").value;
+ const items=owned.filter(x=>(filter==="all"||(filter==="favorites"?x.is_favorite:x.item_type==="skin"))&&[x.item_name,x.rarity,x.wear].join(" ").toLowerCase().includes(q));
+ items.sort((a,b)=>sort==="new"?b.id-a.id:((sort==="low"?1:-1)*(a.value_minor-b.value_minor)||b.id-a.id));
+ const total=owned.reduce((sum,x)=>sum+Number(x.value_minor||0),0);
+ $("invTotals").innerHTML='<div class="sd-summary"><div><small>Оценка коллекции</small><strong>'+(total?"≈ "+amountLabel(total):"0 ₽")+'</strong></div><div><b>'+itemCount(owned.length)+'</b><span>♥ '+owned.filter(x=>x.is_favorite).length+' в избранном</span></div></div>';
+ $("invCount").textContent=items.length?"Показано "+Math.min(invLimit,items.length)+" из "+items.length:"";
+ $("invMore").hidden=items.length<=invLimit;
+ const host=$("inventory");
+ if(!items.length){
+  host.innerHTML='<div class="empty">'+(owned.length?'Ничего не найдено':'Здесь появятся твои предметы')+'<br><button class="sd-btn">'+(owned.length?'Сбросить фильтры':'Выбрать кейс')+'</button></div>';
+  host.querySelector("button").onclick=()=>{if(!owned.length)return switchTab("cases");$("inventorySearch").value="";$("inventoryFilter").value="all";renderInventory()};
+  return;
+ }
+ host.innerHTML=items.slice(0,invLimit).map(x=>'<article class="sd-skin" style="--tier:'+tone(x.rarity)+'"><button aria-label="Избранное" class="save" aria-pressed="'+!!x.is_favorite+'" data-inv-fav="'+Number(x.id)+'" '+(saving.has(x.id)?"disabled":"")+'>'+(x.is_favorite?"♥":"♡")+'</button>'+skinArt(x)+'<strong>'+esc(x.item_name)+'</strong><span>'+esc(x.rarity)+'</span><b>'+skinPrice(x)+'</b><button class="sd-btn" data-inv-upgrade="'+Number(x.id)+'">В апгрейд →</button></article>').join("");
+ host.querySelectorAll("[data-inv-upgrade]").forEach(b=>b.onclick=()=>upgradeInventoryItem(Number(b.dataset.invUpgrade)));
+ host.querySelectorAll("[data-inv-fav]").forEach(b=>b.onclick=async()=>{
+  const id=Number(b.dataset.invFav);if(saving.has(id))return;
+  saving.add(id);b.disabled=true;
+  try{
+   const r=await api("/api/inventory/"+id+"/favorite",{method:"POST",body:"{}"});
+   const item=owned.find(x=>x.id===id);if(item)item.is_favorite=r.is_favorite;
+  }catch{toast("Проверь избранное после обновления");void showInventory()}
+  finally{saving.delete(id);renderInventory()}
+ });
+}
+$("inventorySearch").oninput=$("inventoryFilter").onchange=$("inventorySort").onchange=()=>{invLimit=24;renderInventory()};
+$("invMore").onclick=()=>{invLimit+=24;renderInventory()};
+$("invRefresh").onclick=showInventory;
+
+let playerRevision=0;
+async function loadProfile(){
+ const rev=++playerRevision;
+ const player=tg?.initDataUnsafe?.user;
+ const nick=[player?.first_name,player?.last_name].filter(Boolean).join(" ")||"Игрок";
+ $("playerCard").innerHTML='<span>'+esc(Array.from(nick)[0].toUpperCase())+'</span><div><strong>'+esc(nick)+'</strong><small>'+esc(player?.username?"@"+player.username:"ShirpDrop")+'</small></div>';
+ $("profileStats").innerHTML='<div class="empty">Загрузка…</div>';
+ void refreshWalletBalance();
+ const [details,stats]=await Promise.allSettled([api("/api/profile"),api("/api/cases/stats")]);
+ if(rev!==playerRevision)return;
+ if(stats.status==="fulfilled"){
+  const s=stats.value;
+  $("profileStats").innerHTML=[["Открыто",s.openings],["Предметов",s.owned],["Успешные апгрейды",s.successes+" / "+s.attempts]].map(([label,n])=>'<div><strong>'+esc(n)+'</strong><small>'+label+'</small></div>').join("");
+ }else retryPanel($("profileStats"),loadProfile);
+ const host=$("caseDropHistory");
+ if(details.status!=="fulfilled"){retryPanel(host,loadProfile);return}
+ const d=details.value;renderSteamConnection(d.steam);
+ host.innerHTML=(d.case_drops||[]).map(x=>'<button class="sd-event" style="--tier:'+tone(x.rarity)+'" data-history-case="'+Number(x.case_id)+'">'+skinArt(x)+'<span><strong>'+esc(x.item_name)+'</strong><small>'+esc(x.case_title)+' · '+new Date(x.created_at).toLocaleDateString("ru-RU")+'</small></span><b>→</b></button>').join("")||'<div class="empty">Пока нет открытий</div>';
+ host.querySelectorAll("[data-history-case]").forEach(b=>b.onclick=async()=>{
+  const id=Number(b.dataset.historyCase);
+  if(opening)return toast("Дождись результата открытия");
+  if(!casesData.length)await loadCases();
+  if(!casesData.some(c=>c.id===id))return toast("Кейс больше не доступен");
+  if(!$("caseDetailPanel").hidden)$("backToCases").click();
+  selectCase(id);switchTab("cases");syncBack();
+ });
+}
+$("profileRefresh").onclick=loadProfile;
+$("myUpgrades").onclick=()=>{switchTab("upgrade");$("auHistory").click()};

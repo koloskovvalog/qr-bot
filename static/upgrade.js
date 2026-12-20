@@ -59,7 +59,7 @@ const arena=(()=>{
   render("Обновляем инвентарь…");
   try{
    if(!initData)throw Error("Открой ShirpDrop через Telegram.");
-   inventory=(await query("/api/inventory")).items||[];
+   inventory=await inventoryPages(query);
    source=inventory.find(x=>x.id===previous)||(!id&&inventory.find(x=>score(x)<80000))||(!id&&inventory[0])||null;
    busy=false;
    render(!inventory.length?"Инвентарь пуст. Открой бесплатный кейс.":!source?"Предмет уже использован или недоступен.":score(source)>=80000?"У предмета максимальный уровень. Выбери другой.":"");
@@ -168,6 +168,7 @@ const arena=(()=>{
    $("auRatio").textContent="Выпало "+fmt(d.roll_percent)+"%";
    status(d.success?name(target)+" добавлен в инвентарь.":"Предмет использован. Цель не получена.");
    if(!$("inventoryView").hidden)void showInventory();
+   if(!$("profileView").hidden)void loadProfile();
    try{if(!$("upgradeView").hidden&&tg?.isVersionAtLeast?.("6.1"))tg.HapticFeedback?.notificationOccurred(d.success?"success":"warning")}catch{}
   }catch(e){
    status((e.name==="AbortError"||e instanceof TypeError?"Связь прервалась.":e.message)+" Проверь историю и инвентарь перед новой попыткой.");

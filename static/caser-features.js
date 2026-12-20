@@ -1,5 +1,5 @@
 /* Caser-inspired creator cases, inventory favorites and weekly rewards. */
-let creatorCaseItems=[], creatorCatalogItems=[], creatorInventoryItems=[];
+let creatorCaseItems=[], creatorCatalogItems=[];
 let creatorFilter="all", creatorSearchTimer=null, creatorCatalogPage=0;
 const creatorView=$("creatorCasesView"), rewardsView=$("rewardsView");
 const baseSwitchTab=switchTab;
@@ -105,28 +105,6 @@ async function createCreatorCase(){
   await loadCreatorCases();toast(d.message);
  }catch(e){toast(e.message)}
 }
-async function showInventory(){
- const host=$("inventory");if(!host)return;
- try{
-  const d=await api("/api/inventory");creatorInventoryItems=d.items||[];
-  renderEnhancedInventory();
- }catch(e){host.innerHTML='<div class="empty">Откройте Mini App через Telegram, чтобы увидеть инвентарь.</div>'}
-}
-function renderEnhancedInventory(){
- const host=$("inventory");let items=creatorInventoryItems.slice();
- const q=($("inventorySearch")?.value||"").trim().toLowerCase();
- const filter=$("inventoryFilter")?.value||"all",sort=$("inventorySort")?.value||"price";
- if(q)items=items.filter(x=>x.item_name.toLowerCase().includes(q));
- if(filter==="favorites")items=items.filter(x=>x.is_favorite);
- if(filter==="skins")items=items.filter(x=>x.item_type==="skin");
- if(sort==="price")items.sort((a,b)=>Number(b.value_minor||0)-Number(a.value_minor||0));
- if(sort==="new")items.sort((a,b)=>Number(b.id)-Number(a.id));
- if(!items.length){host.innerHTML='<div class="empty">В этой категории пока нет предметов.</div>';return}
- host.innerHTML=items.map(i=>'<div class="inventory-item '+(i.is_favorite?'inventory-favorite':'')+'">'+(i.image_url?'<img class="item-thumb" src="'+esc(i.image_url)+'" alt="">':'')+'<div style="flex:1;min-width:0"><strong>'+esc(i.item_name)+'</strong><small>'+esc(i.item_type==="case"?"Кейс":"Скин")+' · '+(skinPrice(i))+'</small><div class="rarity">'+esc(i.rarity)+'</div>'+(i.source==="daily_demo"?'<span class="skin-tag">ДЕМО · не выводится</span>':'')+skinMetaTags(i)+'</div><div class="inventory-actions"><button class="inventory-fav-btn" data-inv-fav="'+i.id+'">'+(i.is_favorite?'♥ В избранном':'♡ В избранное')+'</button><button class="buy" data-inv-upgrade="'+i.id+'" data-item-type="'+esc(i.item_type)+'">Апгрейд</button>'+(i.sell_value_minor?'<button class="sell-item" data-inv-sell="'+i.id+'">Продать '+money(i.sell_value_minor,"₽")+'</button>':'<button class="sell-item" disabled>Цена уточняется</button>')+'</div></div>').join("");
- host.querySelectorAll("[data-inv-fav]").forEach(b=>b.onclick=async()=>{try{const d=await api("/api/inventory/"+b.dataset.invFav+"/favorite",{method:"POST",body:"{}"});const item=creatorInventoryItems.find(x=>x.id===Number(b.dataset.invFav));if(item)item.is_favorite=d.is_favorite;renderEnhancedInventory()}catch(e){toast(e.message)}});
- host.querySelectorAll("[data-inv-upgrade]").forEach(b=>b.onclick=()=>upgradeInventoryItem(Number(b.dataset.invUpgrade),b.dataset.itemType));
- host.querySelectorAll("[data-inv-sell]").forEach(b=>b.onclick=()=>sellInventoryItem(Number(b.dataset.invSell),false));
-}
 async function loadRewards(){
  try{
   const d=await api("/api/rewards");
@@ -151,7 +129,4 @@ $("creatorCaseSearch").oninput=()=>{clearTimeout(creatorSearchTimer);creatorSear
 $("openCreatorBuilder").onclick=()=>{$("creatorBuilder").hidden=false;$("creatorCaseDetail").hidden=true;creatorCaseItems=[];creatorBuilderRender();};
 $("creatorSkinSearch").oninput=()=>{clearTimeout(creatorSearchTimer);creatorSearchTimer=setTimeout(()=>searchCreatorCatalog(true),250)};
 $("createCreatorCase").onclick=createCreatorCase;
-$("inventorySearch").oninput=renderEnhancedInventory;
-$("inventoryFilter").onchange=renderEnhancedInventory;
-$("inventorySort").onchange=renderEnhancedInventory;
 $("claimWeeklyReward").onclick=claimWeeklyReward;

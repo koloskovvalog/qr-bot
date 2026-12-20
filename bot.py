@@ -64,6 +64,7 @@ CS2SELL_PARTNER_DEPOSITS_CONFIRMED = os.getenv("CS2SELL_PARTNER_DEPOSITS_CONFIRM
 SKINSNODE_DEPOSITS_CONFIRMED = os.getenv("SKINSNODE_DEPOSITS_CONFIRMED", "").lower() == "true"
 SKINSNODE_WITHDRAWALS_CONFIRMED = os.getenv("SKINSNODE_WITHDRAWALS_CONFIRMED", "").lower() == "true"
 APISKINS_COOLDOWN_UNTIL = 0
+OPENSKIN_RETRY_AT = 0.0
 USD_RUB_RATE = None
 USD_RUB_RATE_AT = 0
 CS2_PRICE_USABLE_TTL_SECONDS = 7 * 24 * 60 * 60  # last known quote remains usable for 7 days
@@ -1495,16 +1496,11 @@ async def build_cases_response(request):
             "souvenir": item["souvenir"], "phase": item["phase"],
         })
     result = []
-    # Keep the initial Mini App payload small: the full weighted pool stays in
-    # PostgreSQL and open_case() still draws from every active item. The client
-    # only needs a compact preview pool for the reel and the visible item list.
-    preview_limit = 48
     for case in cases:
         contents = grouped.get(case["id"], [])
         total = sum(x["weight"] for x in contents)
         if not contents:
             continue
-        visible_contents = contents[:preview_limit]
         amount, currency, source = reference_amount(case, contents)
         result.append({
             "id": case["id"], "title": case["title"],
@@ -1532,26 +1528,37 @@ async def build_cases_response(request):
                 "stattrak": item["stattrak"],
                 "souvenir": item["souvenir"],
                 "phase": item["phase"],
-                "chance_percent": round(item["weight"] * 100 / total, 2) if total else 0
-            } for item in visible_contents],
+                "chance_percent": round(item["weight"] * 100 / total, 8) if total else 0
+            } for item in contents],
         })
     return {"items": result}
 
 
+def case_response(payload, request):
+    """Serve the complete pool on demand and a small preview for the shelf."""
+    query = getattr(request, "query", {})
+    if "case" in query:
+        case = next((c for c in payload["items"] if str(c["id"]) == query["case"]), None)
+        if not case:
+            raise web.HTTPNotFound(text="Кейс больше не доступен")
+        data = {"case": case}
+    else:
+        limit = 4 if query.get("view") == "compact" else 48
+        data = {"items": [dict(c, items=c.get("items", [])[:limit]) for c in payload["items"]]}
+    response = web.json_response(data, headers={"Cache-Control": "private, max-age=15"})
+    response.enable_compression()
+    return response
+
+
 async def get_cases(request):
     global CASES_RESPONSE_CACHE, CASES_RESPONSE_CACHE_AT
-    now = time.monotonic()
-    if CASES_RESPONSE_CACHE is not None and now - CASES_RESPONSE_CACHE_AT < CASES_RESPONSE_CACHE_TTL:
-        return web.json_response(CASES_RESPONSE_CACHE, headers={"Cache-Control": "private, max-age=15"})
     async with CASES_RESPONSE_LOCK:
-        now = time.monotonic()
-        if CASES_RESPONSE_CACHE is not None and now - CASES_RESPONSE_CACHE_AT < CASES_RESPONSE_CACHE_TTL:
-            return web.json_response(CASES_RESPONSE_CACHE, headers={"Cache-Control": "private, max-age=15"})
-        payload = await build_cases_response(request)
-        schedule_case_import()
-        CASES_RESPONSE_CACHE = payload
-        CASES_RESPONSE_CACHE_AT = time.monotonic()
-        return web.json_response(payload, headers={"Cache-Control": "private, max-age=15"})
+        if CASES_RESPONSE_CACHE is None or time.monotonic() - CASES_RESPONSE_CACHE_AT >= CASES_RESPONSE_CACHE_TTL:
+            CASES_RESPONSE_CACHE = await build_cases_response(request)
+            CASES_RESPONSE_CACHE_AT = time.monotonic()
+            schedule_case_import()
+        payload = CASES_RESPONSE_CACHE
+    return case_response(payload, request)
 
 
 async def open_case(request):
@@ -1668,7 +1675,7 @@ async def open_case(request):
                     "sell_value_minor": ((market_minor or int(selected["value_minor"] or 0)) * 90 // 100),
                     "inventory_id": inventory_id,
                     "opening_id": opening_id,
-                    "chance_percent": round(selected["weight"] * 100 / total, 2),
+                    "chance_percent": round(selected["weight"] * 100 / total, 8),
                 })
 
     return web.json_response({
@@ -2488,6 +2495,13 @@ async def sell_inventory_item(request):
 
 async def get_inventory(request):
     user = verify_telegram_user(request)
+    try:
+        cursor = getattr(request, "query", {}).get("before")
+        before = int(cursor) if cursor else None
+        if before is not None and not 0 < before <= 2**63 - 1:
+            raise ValueError
+    except (ValueError, TypeError):
+        raise web.HTTPBadRequest(text="Некорректная страница инвентаря")
     async with db.acquire() as conn:
         rows = await conn.fetch("""
             SELECT i.id, i.item_type, i.item_name, i.rarity, i.image_url,
@@ -2501,8 +2515,11 @@ async def get_inventory(request):
             LEFT JOIN user_inventory_favorites f
                 ON f.inventory_id=i.id AND f.user_id=i.user_id
             WHERE i.user_id = $1 AND i.consumed_at IS NULL
-            ORDER BY i.id DESC LIMIT 100
-        """, user["id"])
+              AND ($2::bigint IS NULL OR i.id < $2)
+            ORDER BY i.id DESC LIMIT 101
+        """, user["id"], before)
+    next_cursor = rows[99]["id"] if len(rows) > 100 else None
+    rows = rows[:100]
     items = []
     for row in rows:
         age_seconds = (datetime.now(timezone.utc) - row["fetched_at"]).total_seconds() if row["fetched_at"] else float("inf")
@@ -2526,7 +2543,8 @@ async def get_inventory(request):
             "stattrak": row["stattrak"], "souvenir": row["souvenir"],
             "phase": row["phase"], "is_favorite": row["is_favorite"]
         })
-    return web.json_response({"items": items})
+    return web.json_response({"items": items, "next_cursor": next_cursor},
+                             headers={"Cache-Control": "no-store"})
 
 # ============================================================
 # CS2 PUBLIC CATALOG AND VIRTUAL UPGRADER
@@ -2539,7 +2557,7 @@ CS2_CATALOG_URLS = {
 
 def cs2_virtual_value(rarity) -> int:
     label = str((rarity or {}).get("name", rarity or "")).lower() if isinstance(rarity, dict) else str(rarity or "").lower()
-    if any(x in label for x in ("extraordinary", "covert", "тайное", "контрабанд")):
+    if any(x in label for x in ("extraordinary", "covert", "тайное", "контрабанд", "contraband")):
         return 80000
     if any(x in label for x in ("classified", "засекреч")):
         return 30000
@@ -2762,6 +2780,9 @@ def _parse_market_timestamp(value):
 
 async def _fetch_openskin_prices(session, batch):
     """Fetch up to 500 exact market names from OpenSkin's public batch endpoint."""
+    global OPENSKIN_RETRY_AT
+    if time.monotonic() < OPENSKIN_RETRY_AT:
+        return []
     try:
         async with session.post(
             "https://api.openskin.dev/v1/prices/batch",
@@ -2769,13 +2790,15 @@ async def _fetch_openskin_prices(session, batch):
             headers={"Accept": "application/json"},
         ) as response:
             if response.status != 200:
-                body = (await response.text())[:250]
-                logger.warning("OpenSkin batch returned HTTP %s: %s", response.status, body)
+                if response.status == 429 or response.status >= 500:
+                    OPENSKIN_RETRY_AT = time.monotonic() + 180
+                logger.warning("OpenSkin batch returned HTTP %s", response.status)
                 return []
             payload = await response.json(content_type=None)
     except asyncio.CancelledError:
         raise
     except Exception:
+        OPENSKIN_RETRY_AT = time.monotonic() + 180
         logger.warning("OpenSkin price batch failed", exc_info=True)
         return []
 
@@ -2913,6 +2936,8 @@ async def cs2_steam_price_worker():
                 except asyncio.QueueEmpty:
                     break
             try:
+                if not APISKINS_API_KEY and OPENSKIN_RETRY_AT > time.monotonic():
+                    await asyncio.sleep(OPENSKIN_RETRY_AT - time.monotonic())
                 updates = await _fetch_openskin_prices(session, batch)
                 updated_names = {row[0] for row in updates}
                 missing = [name for name in batch if name not in updated_names]
@@ -3475,12 +3500,11 @@ async def get_live_drops(request):
     """Public, anonymized feed of real demo case openings and upgrader results."""
     async with db.acquire() as conn:
         rows = await conn.fetch("""
-            SELECT event_id, user_id, event_type, title, rarity, image_url,
+            SELECT event_id, event_type, title, rarity, image_url,
                    value_minor, context, success, created_at
             FROM (
                 SELECT
                     'case:' || co.id::text AS event_id,
-                    co.user_id,
                     'case'::text AS event_type,
                     co.item_name AS title,
                     co.rarity,
@@ -3489,7 +3513,7 @@ async def get_live_drops(request):
                     c.title AS context,
                     NULL::BOOLEAN AS success,
                     co.created_at
-                FROM case_openings co
+                FROM (SELECT * FROM case_openings ORDER BY id DESC LIMIT 40) co
                 JOIN cases c ON c.id = co.case_id
                 LEFT JOIN case_items ci ON ci.id = co.item_id
 
@@ -3497,7 +3521,6 @@ async def get_live_drops(request):
 
                 SELECT
                     'upgrade:' || ua.id::text AS event_id,
-                    ua.user_id,
                     'upgrade'::text AS event_type,
                     ua.target_name AS title,
                     NULL::TEXT AS rarity,
@@ -3506,13 +3529,12 @@ async def get_live_drops(request):
                     ua.source_name AS context,
                     ua.success,
                     ua.created_at
-                FROM upgrade_attempts ua
+                FROM (SELECT * FROM upgrade_attempts ORDER BY id DESC LIMIT 40) ua
 
                 UNION ALL
 
                 SELECT
                     'creator_case:' || co.id::text AS event_id,
-                    co.user_id,
                     'case'::text AS event_type,
                     co.item_name AS title,
                     co.rarity,
@@ -3521,7 +3543,7 @@ async def get_live_drops(request):
                     c.title AS context,
                     NULL::BOOLEAN AS success,
                     co.created_at
-                FROM creator_case_openings co
+                FROM (SELECT * FROM creator_case_openings ORDER BY id DESC LIMIT 40) co
                 JOIN creator_cases c ON c.id=co.creator_case_id
                 LEFT JOIN creator_case_items ci ON ci.id=co.item_id
             ) events
@@ -3530,10 +3552,9 @@ async def get_live_drops(request):
         """)
     items = []
     for row in rows:
-        user_suffix = str(row["user_id"])[-3:].rjust(3, "0")
         items.append({
             "id": row["event_id"],
-            "player": "Игрок • " + user_suffix,
+            "player": "Игрок",
             "type": row["event_type"],
             "title": row["title"],
             "rarity": row["rarity"],
@@ -3764,6 +3785,18 @@ async def steam_auth_callback(request):
     )
 
 
+async def get_player_stats(request):
+    user = verify_telegram_user(request)
+    async with db.acquire() as conn:
+        stats = await conn.fetchrow("""
+            SELECT (SELECT count(*) FROM case_openings WHERE user_id=$1) AS openings,
+                   (SELECT count(*) FROM user_inventory WHERE user_id=$1 AND consumed_at IS NULL) AS owned,
+                   count(*) AS attempts, count(*) FILTER (WHERE success) AS successes
+              FROM upgrade_attempts WHERE user_id=$1
+        """, user["id"])
+    return web.json_response(dict(stats), headers={"Cache-Control": "no-store"})
+
+
 async def get_my_profile(request):
     user = verify_telegram_user(request)
     async with db.acquire() as conn:
@@ -3790,7 +3823,7 @@ async def get_my_profile(request):
             WHERE user_id=$1 ORDER BY id DESC LIMIT 30
         """, user["id"])
         case_drops = await conn.fetch("""
-            SELECT co.id, co.item_name, co.rarity, co.created_at,
+            SELECT co.id, co.case_id, co.item_name, co.rarity, co.created_at,
                    c.title AS case_title, ci.image_url, ci.value_minor
             FROM case_openings co
             JOIN cases c ON c.id=co.case_id
@@ -3808,7 +3841,7 @@ async def get_my_profile(request):
                     "created_at": r["created_at"].isoformat()} for r in ledger],
         "case_drops": [{
             "id": r["id"], "item_name": r["item_name"], "rarity": r["rarity"],
-            "case_title": r["case_title"], "image_url": r["image_url"],
+            "case_id": r["case_id"], "case_title": r["case_title"], "image_url": r["image_url"],
             "value_minor": r["value_minor"],
             "created_at": r["created_at"].isoformat()
         } for r in case_drops],
@@ -6030,6 +6063,7 @@ def create_app():
     app.router.add_get("/api/steam/callback", steam_auth_callback)
     app.router.add_post("/api/referrals/apply", apply_referral_code)
     app.router.add_get("/api/cases", get_cases)
+    app.router.add_get("/api/cases/stats", get_player_stats)
     app.router.add_post("/api/cases/{case_id}/claim", claim_demo_case)
     app.router.add_post("/api/cases/{case_id}/open", open_case)
     app.router.add_get("/api/demo-claim-status", get_demo_claim_status)
