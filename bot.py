@@ -21,6 +21,7 @@ from aiogram.dispatcher.event.bases import SkipHandler
 from aiogram.filters import Command
 from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup, WebAppInfo, MenuButtonWebApp
 from aiogram.webhook.aiohttp_server import SimpleRequestHandler, setup_application
+from p2p_review import P2PSandbox, PREFIX as P2P_TEST_ORDER_PREFIX
 
 
 # ============================================================
@@ -34,6 +35,8 @@ logging.basicConfig(
 logger = logging.getLogger("qr_bot_pro")
 
 STATIC_DIR = Path(__file__).resolve().parent / "static"
+NEXORA_P2P_SANDBOX = os.getenv("NEXORA_P2P_SANDBOX", "").strip() == "1"
+p2p_sandbox = None
 CASES_ONLY = os.getenv("CASES_ONLY", "").strip().lower() in {"1", "true", "yes"}
 CASES_BOT_TOKEN = os.getenv("CASES_BOT_TOKEN", "").strip()
 if CASES_ONLY and not CASES_BOT_TOKEN:
@@ -2257,6 +2260,10 @@ async def rollypay_webhook(request):
     status = str(event.get("status") or "").lower()
     if not event_type or not payment_id or not order_id_raw:
         raise web.HTTPBadRequest(text="RollyPay event is missing event_type, payment_id or order_id")
+    if order_id_raw.startswith(P2P_TEST_ORDER_PREFIX):
+        if p2p_sandbox is None:
+            raise web.HTTPNotFound(text="P2P sandbox is not enabled")
+        return await p2p_sandbox.webhook(event)
     try:
         topup_id = int(order_id_raw)
     except ValueError:
@@ -2443,6 +2450,16 @@ async def handle_payment_verification_code(message: types.Message):
             WHERE user_id=$1
         """, user_id, attempts, blocked)
     await message.answer("❌ Неверный код. " + ("Попытки временно заблокированы на 15 минут." if blocked else f"Осталось попыток: {5-attempts}."))
+
+
+@dp.message(Command("p2p_new", "p2p_status"))
+async def cmd_p2p_sandbox(message: types.Message):
+    if not message.from_user or message.chat.type != "private" or not is_admin(message.from_user.id):
+        return
+    if p2p_sandbox is None:
+        await message.answer("Тестовые счета P2P не включены.")
+        return
+    await p2p_sandbox.command(message)
 
 
 @dp.message(Command("new"))
@@ -6014,6 +6031,7 @@ async def claim_weekly_reward(request):
 # ============================================================
 
 async def on_startup(app: web.Application):
+    global p2p_sandbox
 
     if not PUBLIC_BASE_URL.startswith("https://"):
         raise RuntimeError("PUBLIC_BASE_URL должен начинаться с https://")
@@ -6025,6 +6043,11 @@ async def on_startup(app: web.Application):
     if cases_bot and not CASES_APP_URL.startswith("https://"):
         raise RuntimeError("Для CASES_APP_URL необходим https://")
     await init_db()
+    if NEXORA_P2P_SANDBOX and not CASES_ONLY:
+        if bot is None or not ROLLYPAY_API_KEY or not ROLLYPAY_SIGNING_SECRET or ROLLYPAY_API_BASE.rstrip("/") != "https://rollypay.io":
+            raise RuntimeError("NEXORA P2P Sandbox requires the official RollyPay API, webhook verification and NEXORA bot.")
+        p2p_sandbox = P2PSandbox(db, bot, ROLLYPAY_API_KEY, ROLLYPAY_API_BASE)
+        await p2p_sandbox.setup()
 
     if bot:
         # The digital-products bot always opens its own storefront.
