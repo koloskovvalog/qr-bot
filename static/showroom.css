@@ -148,3 +148,49 @@ body.cases-store .top .pill{margin-left:auto;margin-right:8px;letter-spacing:.5p
 #caseDetailPanel .case-demo-claim-panel{border-color:#344b43;background:#152425;padding:10px 12px}
 #caseDetailPanel .case-demo-claim-panel[hidden]{display:none!important}
 #caseDetailPanel #claimDemoCase{margin-top:0!important;padding:10px;background:#233b30!important;border:1px solid #577951;color:#c5f781!important;box-shadow:none!important}
+
+/* Case inspection and opening */
+.sd-tools{display:flex;gap:6px;align-items:stretch;margin:8px 0;flex-wrap:wrap}
+.sd-tools select,.sd-tools button,#sourceMore{min-width:0;border:1px solid #354858;border-radius:11px;background:#111b24;color:#e8eff5;font:600 12px/1.3 system-ui;padding:11px 9px;cursor:pointer}
+.sd-tools select{flex:1 1 98px;width:0}
+.sd-tools button[aria-pressed=true]{color:#cefa86;background:#223726;border-color:#84b858}
+#caseItems button.sd-skin{text-align:left;color:#edf4fa;font-family:inherit;cursor:zoom-in}
+#caseItems button.sd-skin:is(:hover,:focus-visible){outline:1px solid var(--tier);outline-offset:-1px}
+#skinDetail{width:min(90vw,410px);box-sizing:border-box;padding:0;border-radius:22px;border:1px solid #405463;color:#f6fafc;background:#101921}
+#skinDetail::backdrop{background:#02070bd9}
+#skinDetail form{position:absolute;top:10px;right:10px;z-index:2}
+#skinDetail form button{font-size:21px;padding:5px 13px}
+#skinInfo{padding:22px;text-align:center;overflow-wrap:anywhere;background:radial-gradient(ellipse at 50% 24%,color-mix(in srgb,var(--tier) 23%,transparent),transparent 60%)}
+#skinInfo .sd-art{height:170px;width:100%;display:grid;place-items:center}
+#skinInfo img{width:100%;height:166px;object-fit:contain;filter:drop-shadow(0 10px 12px #0007)}
+#skinInfo img+span{display:none}
+#skinInfo small{color:var(--tier);letter-spacing:1px}
+#skinInfo h2{margin:8px 0;font-size:21px}
+#skinInfo p,.sd-metrics{font-size:12px;color:#b1bfcb}
+.sd-metrics{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.sd-metrics div{background:#080f16aa;border-radius:12px;padding:13px 4px}
+.sd-metrics b{display:block;color:#cefa86;font-size:16px;margin-top:6px}
+#caseStage #caseReel:not([hidden]){display:grid;grid-template-columns:minmax(0,1fr);height:auto;min-height:0;gap:4px;padding:4px!important}
+#caseReel .sd-lane{height:154px;overflow:hidden;position:relative;background:#0b121a;border-radius:12px}
+#caseReel .sd-lane .reel-track{position:relative;display:flex;width:max-content;transition:none;animation:none;left:0;padding:0}
+#caseReel.multi .sd-lane{height:78px}
+#caseReel.multi .reel-card{width:106px!important;flex:0 0 106px!important;height:74px!important;min-height:0!important;padding:4px!important;gap:2px!important}
+#caseReel.multi .reel-card :is(img,.reel-image-placeholder){height:39px!important;min-height:0!important;padding:0!important}
+#caseReel.multi .reel-card :is(span,b){display:none}
+#caseReel.multi .reel-card strong{font-size:10px;line-height:12px;max-height:24px;overflow:hidden}
+#caseReel .landed{outline:2px solid #c8fa86;outline-offset:-2px}
+#skipSpin:not([hidden]){margin-top:8px;width:100%}
+#skipSpin[hidden],#sourceMore[hidden]{display:none!important}
+#caseResult{scroll-margin-top:82px}
+#caseResult .case-win-card{background:linear-gradient(165deg,color-mix(in srgb,var(--tier) 17%,#121c26),#101720 70%);border-color:#334554;border-top:2px solid var(--tier);overflow-wrap:anywhere}
+#caseResult .case-win-card>small{color:var(--tier)}
+#caseResult .case-win-card>b{color:#cbfa82;margin-top:auto}
+#caseResult .case-win-actions{display:grid;grid-template-columns:1fr;gap:5px}
+#caseResult .case-win-actions button{width:100%;min-height:40px}
+.sd-drop-total{font-weight:700;color:#cafa81;font-size:14px;margin:6px 0 14px}
+#caseResult .case-results-grid:has(> :only-child){grid-template-columns:minmax(0,400px);justify-content:center}
+#caseResult .case-win-card:only-child{text-align:center}
+#caseResult .case-win-card:only-child strong{font-size:17px}
+#caseResult .case-win-card:only-child .case-win-actions{grid-template-columns:1fr 1fr}
+#caseStage .case-open-buttons button{margin:0!important;min-height:50px}
+@media(prefers-reduced-motion:no-preference){#caseResult .case-win-card{animation:sd-rise .25s ease-out}@keyframes sd-rise{from{opacity:0;transform:translateY(8px)}}}

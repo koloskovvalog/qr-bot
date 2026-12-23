@@ -945,7 +945,7 @@ body.cases-store .bottom-nav button{font-size:8px;white-space:nowrap}
 .craft-view .craft-slot img{width:40px;height:40px;object-fit:contain;flex:none;filter:drop-shadow(0 3px 4px #0009)}
 @media(max-width:520px){.skin-card img{height:105px}.craft-view .craft-skin-art{height:104px}}
 </style>
-<link rel="stylesheet" href="/showroom.css?v=5">
+<link rel="stylesheet" href="/showroom.css?v=7">
 <link rel="stylesheet" href="/upgrade.css?v=5">
 </head>
 <body><main>
@@ -1026,6 +1026,12 @@ body.cases-store .bottom-nav button{font-size:8px;white-space:nowrap}
    <input id="poolQuery" type="search" placeholder="Поиск скина" aria-label="Поиск по составу">
    <select id="poolSort" aria-label="Сортировка состава"><option value="chance">По шансу</option><option value="rare">Сначала редкие</option><option value="price">Сначала дорогие</option></select>
   </div>
+  <div class="sd-tools">
+   <select id="poolTier" aria-label="Редкость предмета"><option value="">Все редкости</option></select>
+   <button id="quotedOnly" aria-pressed="false">С ценой</button>
+   <button id="resetPool">Сбросить</button>
+  </div>
+  <dialog id="skinDetail" aria-labelledby="skinTitle"><form method="dialog"><button class="sd-btn" aria-label="Закрыть">×</button></form><div id="skinInfo"></div></dialog>
   <div id="poolStatus" class="price-note" aria-live="polite"></div>
   <div id="caseItems" class="case-items"><div class="empty">Загрузка…</div></div>
  </div>
@@ -1325,7 +1331,7 @@ function selectCase(caseId){
    <div class="case-open-buttons"><button class="goldbtn" id="openCase">С рулеткой</button><button class="buy" id="quickOpenCase">Быстро</button></div>`:enabled?"Открой приложение в Telegram, чтобы открыть кейс.":"Открытие недоступно."}
    <p class="muted">Виртуальные предметы без вывода в Steam.</p>
   </div>
-  <div id="caseReel" class="case-reel" hidden></div>
+  <div id="caseReel" class="case-reel" hidden></div><button id="skipSpin" class="sd-btn" hidden>Показать результат</button>
   ${c.description?'<p class="muted">'+esc(c.description)+'</p>':""}`;
  $("backToCases").onclick=()=>{
   if(opening)return;
@@ -1412,7 +1418,7 @@ async function openCase(mode="spin"){
  stage.querySelectorAll("[data-qty]").forEach(b=>b.disabled=true);
  quick.disabled=true;spin.disabled=true;stage.classList.add("rolling");
  $("caseResult").innerHTML='<div class="case-result"><small>'+(mode==="quick"?'ОТКРЫВАЕМ ×'+count+'…':'РУЛЕТКА ЗАПУЩЕНА…')+'</small><p class="muted">Сервер определяет результат каждого открытия.</p></div>';
- const cardHtml=(item,index)=>'<div class="reel-card">'+(item.image_url?'<img src="'+esc(item.image_url)+'" alt="'+esc(item.name)+'" loading="'+(Math.abs(index-38)<=6?'eager':'lazy')+'" decoding="async" onerror="this.hidden=true;this.nextElementSibling.hidden=false"><div class="reel-image-placeholder" hidden>◇</div>':'<div class="reel-image-placeholder">◇</div>')+'<strong>'+esc(item.name)+'</strong><span>'+esc(item.rarity)+'</span><b class="reel-price">'+(skinPrice(item))+'</b></div>';
+ const cardHtml=(item,index)=>'<div class="reel-card">'+(item.image_url?'<img src="'+esc(item.image_url)+'" alt="'+esc(item.name)+'" loading="'+(Math.abs(index-38)<=2?'eager':'lazy')+'" decoding="async" onerror="this.hidden=true;this.nextElementSibling.hidden=false"><div class="reel-image-placeholder" hidden>◇</div>':'<div class="reel-image-placeholder">◇</div>')+'<strong>'+esc(item.name)+'</strong><span>'+esc(item.rarity)+'</span><b class="reel-price">'+(skinPrice(item))+'</b></div>';
  try{
   const controller=new AbortController();
   const timeout=setTimeout(()=>controller.abort(),30000);
@@ -1423,26 +1429,24 @@ async function openCase(mode="spin"){
   const wins=Array.isArray(d.items)?d.items:(d.item?[d.item]:[]);
   if(wins.length!==count)throw new Error("Сервер вернул неполный список выигрышей.");
   if(mode==="spin"&&!matchMedia("(prefers-reduced-motion: reduce)").matches&&!$("casesView").hidden){
-   const winnerIndex=38,reelItems=Array.from({length:45},(_,n)=>pool[Math.floor(Math.random()*pool.length)]);
-   reel.classList.remove("spinning","stopping");reel.hidden=false;
-   reelItems[winnerIndex]=wins[0];
-   reel.innerHTML='<div class="reel-track">'+reelItems.map(cardHtml).join("")+'</div>';
-   const track=reel.querySelector(".reel-track");
-   reel.classList.add("stopping");reveal(reel);
-   const winnerCard=track.children[winnerIndex],rr=reel.getBoundingClientRect(),wr=winnerCard.getBoundingClientRect();
-   const stopX=Math.round(rr.left+rr.width/2-(wr.left+wr.width/2)),target="translateX("+stopX+"px)";
-   if(typeof track.animate==="function"){const anim=track.animate([{transform:"translateX(0px)"},{transform:target}],{duration:count>1?3200:4600,easing:"cubic-bezier(.12,.76,.14,1)",fill:"forwards"});await anim.finished.catch(()=>{});track.style.transform=target;anim.cancel();}
-   else {track.style.transition="transform 4.6s cubic-bezier(.12,.76,.14,1)";void track.offsetWidth;track.style.transform=target;await new Promise(r=>setTimeout(r,4700));}
-   winnerCard.classList.add("landed");
+   try {await spinDrops(reel,pool,wins,cardHtml)}
+   catch {reel.hidden=true} // Visual failures must never mask a completed opening.
+   finally {$("skipSpin").hidden=true;$("skipSpin").onclick=null}
   } else {reel.hidden=true;}
   stage.classList.remove("rolling");
   $("caseResult").innerHTML='<div class="case-results-heading"><strong>'+(wins.length===1?'ТВОЙ ВЫИГРЫШ':'ТВОИ ВЫИГРЫШИ')+'</strong><span>'+wins.length+' из '+count+'</span></div><div class="case-results-grid">'+wins.map((x,index)=>{
    const price=skinPrice(x);
    const inventoryLink='<button class="to-inventory" onclick="switchTab(&quot;inventory&quot;)">Инвентарь</button>';
-   return '<article class="case-win-card">'+(x.image_url?'<img src="'+esc(x.image_url)+'" alt="'+esc(x.name)+'" loading="lazy">':'<div class="item-thumb-placeholder">CS2</div>')+'<small>ПРЕДМЕТ '+(index+1)+'</small><strong>'+esc(x.name)+'</strong><span>'+esc(x.rarity)+' · '+esc(chanceText(x.chance_percent))+'</span>'+skinMetaTags(x)+'<b>'+price+'</b><div class="case-win-actions"><button class="case-upgrade-btn" onclick="upgradeInventoryItem('+x.inventory_id+',&quot;skin&quot;)">В апгрейд</button>'+inventoryLink+'</div></article>';
+   return '<article class="case-win-card" style="--tier:'+tone(x.rarity)+'">'+(x.image_url?'<img src="'+esc(x.image_url)+'" alt="'+esc(x.name)+'" loading="lazy">':'<div class="item-thumb-placeholder">CS2</div>')+'<small>ПРЕДМЕТ '+(index+1)+'</small><strong>'+esc(x.name)+'</strong><span>'+esc(x.rarity)+' · '+esc(chanceText(x.chance_percent))+'</span>'+skinMetaTags(x)+'<b>'+price+'</b><div class="case-win-actions"><button class="case-upgrade-btn" onclick="upgradeInventoryItem('+x.inventory_id+',&quot;skin&quot;)">В апгрейд</button>'+inventoryLink+'</div></article>';
   }).join("")+'</div><p class="case-demo-note">Виртуальные предметы без вывода в Steam.</p>';
+  const priced=wins.filter(x=>Number(x.market_price_minor)>0);
+  const sum=priced.reduce((n,x)=>n+Number(x.market_price_minor),0);
+  const summary=document.createElement("div");
+  summary.className="sd-drop-total";
+  summary.textContent=priced.length?"Оценка "+priced.length+" из "+count+" · "+amountLabel(sum):"Рыночных цен пока нет";
+  $("caseResult").querySelector(".case-results-heading").after(summary);
   rememberCase(Number(id));
-  reveal($("caseResult"));
+  if(!$("casesView").hidden)$("caseResult").scrollIntoView({block:"start",behavior:"instant"});
   toast("В инвентарь добавлено: "+wins.length);
 
   if(!$("inventoryView").hidden)void showInventory();
@@ -1467,7 +1471,45 @@ function closeWalletTopup(){const modal=$("walletTopupModal");if(modal)modal.hid
 function submitWalletTopup(){
  closeWalletTopup();
 }
-async function startSteamLogin(){const button=$("steamConnectButton");if(!button)return;button.disabled=true;button.textContent="Подключаем Steam…";try{const result=await api("/api/steam/connect",{method:"POST",body:"{}"});const target=new URL(result.auth_url);if(target.protocol!=="https:"||target.hostname!=="steamcommunity.com"||target.pathname!=="/openid/login")throw new Error("Получена некорректная ссылка Steam");if(tg?.openLink)tg.openLink(target.href);else window.location.assign(target.href);}catch(e){toast(e.message||"Не удалось открыть Steam");button.disabled=false;button.textContent="Повторить вход через Steam";}}
+let steamPending=false,steamTimer;
+function refreshSteamOnReturn(){
+ if(!steamPending||document.hidden)return;
+ steamPending=false;
+ clearTimeout(steamTimer);
+ const button=$("steamConnectButton");
+ button.disabled=false;
+ button.textContent="Повторить вход через Steam";
+ if(!$("profileView").hidden)void loadProfile();
+}
+document.addEventListener("visibilitychange",refreshSteamOnReturn);
+window.addEventListener("focus",refreshSteamOnReturn);
+window.addEventListener("pageshow",refreshSteamOnReturn);
+async function startSteamLogin(){
+ const button=$("steamConnectButton");
+ if(!button||button.disabled)return;
+ clearTimeout(steamTimer);
+ steamPending=false;
+ button.disabled=true;
+ button.textContent="Подключаем Steam…";
+ const controller=new AbortController();
+ const timeout=setTimeout(()=>controller.abort(),15000);
+ try{
+  const result=await api("/api/steam/connect",{method:"POST",body:"{}",signal:controller.signal});
+  const target=new URL(result.auth_url);
+  if(target.origin!=="https://steamcommunity.com"||target.pathname!=="/openid/login"||target.username||target.password)throw Error("Некорректная ссылка Steam");
+  steamPending=true;
+  button.textContent="Ожидаем подтверждения Steam…";
+  steamTimer=setTimeout(refreshSteamOnReturn,30000);
+  if(tg?.openLink)tg.openLink(target.href);
+  else window.location.assign(target.href);
+ }catch(e){
+  steamPending=false;
+  clearTimeout(steamTimer);
+  toast(e.name==="AbortError"?"Steam не ответил вовремя. Повтори вход.":e.message||"Не удалось открыть Steam");
+  button.disabled=false;
+  button.textContent="Повторить вход через Steam";
+ }finally{clearTimeout(timeout)}
+}
 function renderSteamConnection(steam){const card=$("steamConnectCard"),status=$("steamConnectStatus"),detail=$("steamConnectDetail"),button=$("steamConnectButton");if(!card||!status||!detail||!button)return;const connected=Boolean(steam&&steam.connected);card.classList.toggle("is-connected",connected);status.textContent=connected?"Steam подключён":"Не подключён";detail.textContent=connected?"SteamID64: "+String(steam.steam_id64||"—")+" · профиль подтверждён":"Подключи Steam, чтобы связать игровой профиль с ShirpDrop.";button.textContent=connected?"Переподключить Steam":"Войти через Steam";button.disabled=false;button.onclick=startSteamLogin;}
 let liveDropsBusy=false;
 function liveDropTime(value){
@@ -1584,8 +1626,8 @@ document.querySelectorAll("[data-nav],[data-go]").forEach(b=>b.onclick=()=>switc
 $("walletTopupBtn").onclick=openWalletTopup;$("walletTopupClose").onclick=closeWalletTopup;$("walletTopupPay").onclick=submitWalletTopup;$("walletTopupModal").addEventListener("click",e=>{if(e.target.id==="walletTopupModal")closeWalletTopup()});
 $("refreshLiveDrops").onclick=()=>loadLiveDrops(true);
 </script>
-<script src="/showroom.js?v=6"></script>
-<script src="/upgrade.js?v=5"></script>
+<script src="/showroom.js?v=7"></script>
+<script src="/upgrade.js?v=6"></script>
 <script>
 loadDemoClaimStatus();
 switchTab("cases");

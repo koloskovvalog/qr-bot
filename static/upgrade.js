@@ -15,7 +15,7 @@ const arena=(()=>{
  };
  function art(x){
   const symbol=x?"◇":"+";
-  return '<span class="au-art">'+(x?.image_url?'<img src="'+esc(x.image_url)+'" alt="" loading="lazy" decoding="async" onerror="this.remove();this.parentElement.textContent=\'◇\'">':symbol)+'</span>';
+  return '<span class="au-art">'+(x?.image_url?'<img src="'+esc(x.image_url)+'" alt="" loading="lazy" decoding="async" onerror="this.parentElement.textContent=\'◇\'">':symbol)+'</span>';
  }
  function card(x,label){
   return '<span class="au-tag">'+esc(label)+'</span>'+art(x)+'<span class="au-item-name">'+(x?esc(name(x)):"Выбрать")+'</span><span class="au-meta">'+(x?points(x)+' · '+skinPrice(x):'—')+'</span>';
@@ -67,16 +67,27 @@ const arena=(()=>{
  }
  function pickSource(){
   if(!inventory.length){if(phase==="error")start();else switchTab("cases");return}
-  show("Мои предметы",'<input type="search" id="auFind" placeholder="Поиск по инвентарю" aria-label="Поиск по инвентарю"><div id="auCount"></div><div class="au-grid" id="auList"></div>');
+  show("Мои предметы",'<input type="search" id="auFind" placeholder="Поиск по инвентарю" aria-label="Поиск по инвентарю"><div class="sd-tools"><select id="sourceOrder" aria-label="Порядок предметов"><option value="recent">По умолчанию</option><option value="low">Меньше баллов</option><option value="high">Больше баллов</option></select><button id="sourceFav" aria-pressed="false">♥ Избранное</button></div><div id="auCount"></div><div class="au-grid" id="auList"></div><button id="sourceMore" hidden>Показать ещё</button>');
+  let limit=40;
   function draw(){
-   const list=inventory.filter(x=>name(x).toLowerCase().includes($("auFind").value.toLowerCase().trim()));
+   const fav=$("sourceFav").getAttribute("aria-pressed")==="true",order=$("sourceOrder").value;
+   const list=inventory.filter(x=>(!fav||x.is_favorite)&&name(x).toLowerCase().includes($("auFind").value.toLowerCase().trim()));
+   if(order!=="recent")list.sort((a,b)=>(score(a)-score(b))*(order==="low"?1:-1));
+   $("sourceMore").hidden=list.length<=limit;
    $("auCount").textContent="Найдено "+list.length+" из "+inventory.length;
-   $("auList").innerHTML=list.map((x,i)=>'<button data-src="'+i+'">'+card(x,x.is_favorite?"♥ ИЗБРАННОЕ":x.item_type==="case"?"КЕЙС":"СКИН")+'</button>').join("");
+   $("auList").innerHTML=list.slice(0,limit).map((x,i)=>'<button data-src="'+i+'">'+card(x,x.is_favorite?"♥ ИЗБРАННОЕ":x.item_type==="case"?"КЕЙС":"СКИН")+'</button>').join("");
    body.querySelectorAll("[data-src]").forEach(b=>b.onclick=()=>{
     source=list[b.dataset.src];target=null;resetPreset();close();render(score(source)>=80000?"Это максимальный уровень. Выбери другой предмет.":"");
    });
   }
-  $("auFind").oninput=draw;draw();
+  $("auFind").oninput=$("sourceOrder").onchange=()=>{limit=40;draw()};
+  $("sourceMore").onclick=()=>{limit+=40;draw()};
+  $("sourceFav").onclick=()=>{
+   const btn=$("sourceFav");
+   btn.setAttribute("aria-pressed",String(btn.getAttribute("aria-pressed")!=="true"));
+   limit=40;draw();
+  };
+  draw();
  }
  function pickTarget(){
   if(!source)return pickSource();

@@ -143,11 +143,41 @@ function fetchPool(c){
  pendingPools.set(c.id,request);
  return request;
 }
+function resetPoolTools(){
+ $("poolTier").value="";
+ $("quotedOnly").setAttribute("aria-pressed","false");
+ $("poolQuery").value="";
+ $("poolSort").value="chance";
+ poolLimit=24;
+}
+$("resetPool").onclick=()=>{resetPoolTools();renderPool()};
+$("poolTier").onchange=()=>{poolLimit=24;renderPool()};
+$("quotedOnly").onclick=()=>{
+ const btn=$("quotedOnly");
+ btn.setAttribute("aria-pressed",String(btn.getAttribute("aria-pressed")!=="true"));
+ poolLimit=24;renderPool();
+};
+function setPoolTiers(items){
+ const select=$("poolTier"),prev=select.value;
+ const tiers=new Set(items.map(x=>x.rarity).filter(Boolean));
+ select.replaceChildren(new Option("Все редкости",""),...Array.from(tiers,t=>new Option(t,t)));
+ if(tiers.has(prev))select.value=prev;
+}
+function showSkin(x){
+ const info=$("skinInfo"),dialog=$("skinDetail");
+ info.style.setProperty("--tier",tone(x.rarity));
+ info.innerHTML=skinArt(x)+'<small>'+esc(x.rarity)+'</small><h2 id="skinTitle">'+esc(x.name)+'</h2>'+
+  '<p>'+esc([x.wear,x.phase].filter(Boolean).join(" · "))+'</p>'+
+  '<div class="sd-metrics"><div>Шанс выпадения<b>'+esc(chanceText(x.chance_percent))+'</b></div><div>Цена на рынке<b>'+skinPrice(x)+'</b></div></div>'+
+  '<p>'+esc(quoteInfo(x))+'</p>';
+ dialog.showModal();
+}
+$("skinDetail").onclick=e=>{if(e.target===$("skinDetail"))$("skinDetail").close()};
 function choosePool(c){
  const hit=recentPools.get(c.id);
  if(hit&&Date.now()-hit.time<60000&&hit.pool.items.length===c.items_total)c=hit.pool;
  activePool=c;poolRevision++;poolLimit=24;poolFailure=false;
- $("poolQuery").value="";$("poolSort").value="chance";
+ resetPoolTools();setPoolTiers(c.items);
  renderPool();
  if(c.items_total>c.items.length)void expandPool(c);
 }
@@ -157,7 +187,7 @@ async function expandPool(c,silent=false){
  try{
   const pool=await fetchPool(c);
   if(revision!==poolRevision||activePool?.id!==c.id)return;
-  activePool=pool;poolFailure=false;renderPool();
+  activePool=pool;poolFailure=false;setPoolTiers(pool.items);renderPool();
  }catch{
   if(revision!==poolRevision||silent)return;
   poolFailure=true;renderPool();
@@ -166,10 +196,12 @@ async function expandPool(c,silent=false){
 function renderPool(){
  if(!activePool)return;
  const q=$("poolQuery").value.trim().toLowerCase(),sort=$("poolSort").value;
- const list=activePool.items.filter(x=>[x.name,x.rarity,x.wear,x.phase].join(" ").toLowerCase().includes(q));
+ const tier=$("poolTier").value,quoted=$("quotedOnly").getAttribute("aria-pressed")==="true";
+ const list=activePool.items.filter(x=>(!tier||x.rarity===tier)&&(!quoted||x.market_price_minor>0)&&[x.name,x.rarity,x.wear,x.phase].join(" ").toLowerCase().includes(q));
  list.sort((a,b)=>sort==="price"?priceOrder(a,b,-1):sort==="rare"?a.chance_percent-b.chance_percent:b.chance_percent-a.chance_percent);
  $("poolStatus").textContent=poolFailure?"Показана часть состава. Не удалось загрузить остальные предметы.":"Показано "+Math.min(list.length,poolLimit)+" из "+list.length+" · С ценой "+list.filter(x=>x.market_price_minor>0).length;
- $("caseItems").innerHTML=list.slice(0,poolLimit).map(x=>'<article class="sd-skin" style="--tier:'+tone(x.rarity)+'"><small>'+esc(chanceText(x.chance_percent))+'</small>'+skinArt(x)+'<strong>'+esc(x.name)+'</strong><span>'+esc(x.rarity)+'</span><b>'+skinPrice(x)+'</b><span>'+esc(quoteInfo(x))+'</span></article>').join("")||'<div class="empty">Ничего не найдено</div>';
+ $("caseItems").innerHTML=list.slice(0,poolLimit).map(x=>'<button type="button" class="sd-skin" style="--tier:'+tone(x.rarity)+'"><small>'+esc(chanceText(x.chance_percent))+'</small>'+skinArt(x)+'<strong>'+esc(x.name)+'</strong><span>'+esc(x.rarity)+'</span><b>'+skinPrice(x)+'</b><span>'+esc(quoteInfo(x))+'</span></button>').join("")||'<div class="empty">Ничего не найдено</div>';
+ $("caseItems").querySelectorAll("button.sd-skin").forEach((btn,i)=>btn.onclick=()=>showSkin(list[i]));
  $("poolMore").hidden=!poolFailure&&list.length<=poolLimit;
  $("poolMore").textContent=poolFailure?"Повторить загрузку":"Показать ещё "+Math.min(24,list.length-poolLimit);
 }
@@ -263,3 +295,37 @@ async function loadProfile(){
 }
 $("profileRefresh").onclick=loadProfile;
 $("myUpgrades").onclick=()=>{switchTab("upgrade");$("auHistory").click()};
+
+// Each lane stops at its own server-supplied item. Only the surrounding cards are decorative.
+async function spinDrops(reel,pool,wins,cardHtml){
+ const multi=wins.length>1;
+ reel.className="case-reel stopping"+(multi?" multi":"");
+ reel.hidden=false;
+ reel.innerHTML=wins.map((win,i)=>{
+  const stop=multi?15+i:38;
+  const cards=Array.from({length:stop+5},(_,k)=>cardHtml(k===stop?win:pool[Math.floor(Math.random()*pool.length)],k-stop+38));
+  return '<div class="sd-lane"><div class="reel-track">'+cards.join("")+'</div></div>';
+ }).join("");
+ const skip=$("skipSpin");
+ skip.hidden=false;
+ reveal(reel);
+ const animations=[];
+ const finish=()=>animations.forEach(a=>a.finish());
+ skip.onclick=finish;
+ const lanes=Array.from(reel.children,lane=>{
+  const track=lane.firstElementChild,win=track.children[track.children.length-5];
+  const target=()=>"translate3d("+(lane.clientWidth/2-win.offsetLeft-win.offsetWidth/2)+"px,0,0)";
+  return {track,win,target};
+ });
+ for(const [i,{track,target}] of lanes.entries()){
+  animations.push(track.animate([{transform:"translateX(0)"},{transform:target()}],
+   {duration:multi?2400+230*i:3900,easing:"cubic-bezier(.12,.7,.15,1)",fill:"forwards"}));
+ }
+ document.addEventListener("visibilitychange",finish);
+ try{await Promise.all(animations.map(a=>a.finished))}
+ finally{
+  document.removeEventListener("visibilitychange",finish);
+  animations.forEach(a=>a.cancel());
+  for(const {track,win,target} of lanes){track.style.transform=target();win.classList.add("landed")}
+ }
+}
